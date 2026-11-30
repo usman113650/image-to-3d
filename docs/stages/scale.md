@@ -1,0 +1,13 @@
+# Stage: scale
+
+**What.** Sets the real size from plain words ("about 90 cm tall", "60 cm wide", "3 ft long", "5 ft 6 in"),
+then stands the mesh on the floor (lowest point at y = 0) and centres it in x and z. Units are metres.
+
+**Why.** Shape models work in their own normalised space. The polygon and texture budgets (M4, M5) follow the
+real size. One measurement fixes a uniform scale. tall means y, wide means x, deep means z, and long or no
+word means the longest side. A size given as "90 x 40 x 30" is rejected for now, because the order of the
+sides is ambiguous.
+
+**Current number.** The regression table reports the largest error of the three real dimensions. The hint
+fixes one side, so the error on the other two comes from the generated proportions and the generator's axes.
+With Hunyuan it has not been measured yet **[unverified]**.

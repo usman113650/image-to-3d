@@ -35,5 +35,11 @@ objects, so gaps under about 0.05 are probably noise. The scorer doesn't search 
 nearly a sphere, so it separates the models poorly. Hunyuan mv's left/right view order was checked by
 swapping the two views: the difference was under 7% either way, and neither order won on every object.
 
+**In the engine.** `engine/i23d/generators/`: `hy-mv` and `hy-mini` are ported from the bake-off with the
+same settings, and `auto` picks between them by the number of views. `placeholder` is an ellipsoid with the
+object's proportions, used for tests on machines without the GPU. The Hunyuan output is assumed to be
+Y-up with its front towards +Z, which is not yet checked **[unverified]**. The scale column of the
+regression table will show it if that is wrong.
+
 **Reproduce.** `run.py <model>` writes the meshes, then `report.py` writes the scores, renders and sheets.
 Outputs go to `D:\i23d_out\bakeoff\`.
