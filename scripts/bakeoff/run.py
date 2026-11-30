@@ -97,6 +97,11 @@ class HunyuanMV(Hunyuan):
     repo, subfolder = "tencent/Hunyuan3D-2mv", "hunyuan3d-dit-v2-mv-turbo"
 
 
+class HunyuanMVSwapped(HunyuanMV):
+    """Only for checking the view order: left and right fed the other way round. The better-scoring order wins."""
+    view_keys = {"front": "front", "right": "right", "back": "back", "left": "left"}
+
+
 # ---------------------------------------------------------------- TripoSG
 
 class TripoSG:
@@ -182,6 +187,8 @@ class SF3D:
             return sf_dino.Dinov2Model(Dinov2Config.from_pretrained(name))  # config.json only, ~1 kB
 
         sf_dino.Dinov2Model.from_pretrained = from_config_only
+        if not hasattr(sf_dino.Dinov2Model, "get_head_mask"):  # also removed in transformers 5; we never mask heads
+            sf_dino.Dinov2Model.get_head_mask = lambda self, mask, n, *a, **k: [None] * n if mask is None else mask
         from sf3d.system import SF3D as Model
 
         m = Model.from_pretrained(str(MODELS / "stabilityai" / "stable-fast-3d"),
@@ -210,7 +217,7 @@ class SF3D:
         return trimesh.Trimesh(mesh.v_pos.cpu().numpy(), mesh.t_pos_idx.cpu().numpy())
 
 
-ADAPTERS = {"hy-mini": Hunyuan, "hy-mv": HunyuanMV, "triposg": TripoSG, "sf3d": SF3D}
+ADAPTERS = {"hy-mini": Hunyuan, "hy-mv": HunyuanMV, "hy-mv-swap": HunyuanMVSwapped, "triposg": TripoSG, "sf3d": SF3D}
 
 
 def main():
