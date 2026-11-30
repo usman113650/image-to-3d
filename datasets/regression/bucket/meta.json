@@ -1,0 +1,58 @@
+{
+ "id": "bucket",
+ "name": "Wooden Bucket 01",
+ "class": "open container with cavity",
+ "size_hint": "about 55 cm tall",
+ "real_size_m": {
+  "x": 0.367,
+  "y": 0.3422,
+  "z": 0.5499
+ },
+ "source": {
+  "polyhaven_id": "wooden_bucket_01",
+  "page": "https://polyhaven.com/a/wooden_bucket_01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0",
+  "files_hash": "8d260ae5188bca1ef50676560a2c7a4160c82100",
+  "dimensions_mm": [
+   366.97085201740265,
+   342.2211855649948,
+   549.862340092659
+  ],
+  "polycount": 5116
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 3991,
+  "tris": 5116,
+  "sha256": "5d433625ab287e84ff92ebde3e4589618b29cf241b7236095ce5c2f6d44c802b",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

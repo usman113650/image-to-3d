@@ -1,0 +1,58 @@
+{
+ "id": "school_chair",
+ "name": "School Chair 01",
+ "class": "thin tubes",
+ "size_hint": "about 1 m tall",
+ "real_size_m": {
+  "x": 0.5659,
+  "y": 0.6753,
+  "z": 1.006
+ },
+ "source": {
+  "polyhaven_id": "SchoolChair_01",
+  "page": "https://polyhaven.com/a/SchoolChair_01",
+  "authors": [
+   "Ethan Place"
+  ],
+  "license": "CC0",
+  "files_hash": "f78668ddf3cabcf60afe57e8df1e1982a482617c",
+  "dimensions_mm": [
+   565.8532977104187,
+   675.2548813819885,
+   1006.035539903678
+  ],
+  "polycount": 5072
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 3265,
+  "tris": 5072,
+  "sha256": "5ed00db3eb1123252bdb18e8185496d258b5842ac456c4a856b947434eb2bc37",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

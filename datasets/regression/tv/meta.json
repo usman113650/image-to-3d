@@ -1,0 +1,58 @@
+{
+ "id": "tv",
+ "name": "Television 01",
+ "class": "boxy, flat panels",
+ "size_hint": "about 60 cm wide",
+ "real_size_m": {
+  "x": 0.6,
+  "y": 0.4708,
+  "z": 0.4568
+ },
+ "source": {
+  "polyhaven_id": "Television_01",
+  "page": "https://polyhaven.com/a/Television_01",
+  "authors": [
+   "Gabriel Radi\u0107"
+  ],
+  "license": "CC0",
+  "files_hash": "c00ac1c3a4f0cf9e01639ba242ce3748fb690ae7",
+  "dimensions_mm": [
+   599.9999642372131,
+   470.8106815814972,
+   456.84892892313655
+  ],
+  "polycount": 1918
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 1976,
+  "tris": 1918,
+  "sha256": "904e4eebae73cbdb2695d21b2f6eba025b9ac7a673ffd47d4da19a048d80a9d6",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

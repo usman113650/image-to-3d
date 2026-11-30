@@ -1,0 +1,17 @@
+{
+  "about": "Source list for the frozen regression set. All assets are CC0 from Poly Haven. fetch.py pins every file by md5 in sources.lock.json on the first fetch. front_yaw_deg turns the model about Z so its front faces -Y (Blender front view); it only fixes the source's orientation. Rule for objects with no clear facing: the front view shows the widest side.",
+  "env_hdri": {"polyhaven_id": "lebombo", "res": "2k", "format": "hdr"},
+  "texture_res": "2k",
+  "objects": [
+    {"id": "drill",        "polyhaven_id": "Drill_01",              "class": "hard-surface, asymmetric",          "size_hint": "about 19 cm tall",  "front_yaw_deg": 0},
+    {"id": "hammer",       "polyhaven_id": "cross_pein_hammer",     "class": "long thin tool",                    "size_hint": "about 30 cm long",  "front_yaw_deg": 0},
+    {"id": "tv",           "polyhaven_id": "Television_01",         "class": "boxy, flat panels",                 "size_hint": "about 60 cm wide",  "front_yaw_deg": 0},
+    {"id": "vase",         "polyhaven_id": "ceramic_vase_01",       "class": "round / lathe",                     "size_hint": "about 40 cm tall",  "front_yaw_deg": 0},
+    {"id": "watering_can", "polyhaven_id": "watering_can_metal_01", "class": "thin spout, handle hole, open top", "size_hint": "about 45 cm long",  "front_yaw_deg": 90},
+    {"id": "bucket",       "polyhaven_id": "wooden_bucket_01",      "class": "open container with cavity",        "size_hint": "about 55 cm tall",  "front_yaw_deg": 0},
+    {"id": "bust",         "polyhaven_id": "marble_bust_01",        "class": "organic, face",                     "size_hint": "about 52 cm tall",  "front_yaw_deg": 0},
+    {"id": "school_chair", "polyhaven_id": "SchoolChair_01",        "class": "thin tubes",                        "size_hint": "about 1 m tall",    "front_yaw_deg": 0},
+    {"id": "armchair",     "polyhaven_id": "ArmChair_01",           "class": "large, soft + carved wood",         "size_hint": "about 1.07 m tall", "front_yaw_deg": 0},
+    {"id": "apple",        "polyhaven_id": "food_apple_01",         "class": "small smooth organic",              "size_hint": "about 10 cm wide",  "front_yaw_deg": 0}
+  ]
+}

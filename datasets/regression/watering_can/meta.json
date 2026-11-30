@@ -1,0 +1,58 @@
+{
+ "id": "watering_can",
+ "name": "Watering Can Metal 01",
+ "class": "thin spout, handle hole, open top",
+ "size_hint": "about 45 cm long",
+ "real_size_m": {
+  "x": 0.4523,
+  "y": 0.191,
+  "z": 0.1968
+ },
+ "source": {
+  "polyhaven_id": "watering_can_metal_01",
+  "page": "https://polyhaven.com/a/watering_can_metal_01",
+  "authors": [
+   "Charles Nderitu"
+  ],
+  "license": "CC0",
+  "files_hash": "2418aec52e5fa408b1cbc23701f8ce1eac860bc6",
+  "dimensions_mm": [
+   191.01857393980026,
+   452.33607292175293,
+   196.81852799840271
+  ],
+  "polycount": 11837
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 7741,
+  "tris": 11837,
+  "sha256": "dac80681fe0483287547273b81af03d240c7b67828e22413e4a20fa8b1d01b33",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

@@ -1,0 +1,58 @@
+{
+ "id": "drill",
+ "name": "Drill 01",
+ "class": "hard-surface, asymmetric",
+ "size_hint": "about 19 cm tall",
+ "real_size_m": {
+  "x": 0.1829,
+  "y": 0.0524,
+  "z": 0.1851
+ },
+ "source": {
+  "polyhaven_id": "Drill_01",
+  "page": "https://polyhaven.com/a/Drill_01",
+  "authors": [
+   "Fernando Quinn"
+  ],
+  "license": "CC0",
+  "files_hash": "09a08d9e60a537490591e142ddef14428a140950",
+  "dimensions_mm": [
+   182.8799918293953,
+   52.41549015045166,
+   185.06235629320145
+  ],
+  "polycount": 2926
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 2267,
+  "tris": 2926,
+  "sha256": "112ffd4af164c00c881babfa6c3f7c3f6869199e3291b5a6aa4f8bc321717786",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

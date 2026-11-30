@@ -37,4 +37,4 @@ GTX 1070 8 GB (Pascal, sm_61), Ryzen 5 2600, 16 GB RAM, Windows 11.
 * `scripts/doctor.py`: machine check (stdlib only)
 * `engine/`: Python pipeline (stages, cache, worker, CLI) from M3
 * `ui/`: React + three.js web UI from M8
-* `datasets/regression/`: frozen regression set from M1
+* `datasets/regression/`: frozen regression set from M1 (built by `scripts/regression/`)

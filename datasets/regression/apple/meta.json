@@ -1,0 +1,58 @@
+{
+ "id": "apple",
+ "name": "Food Apple 01",
+ "class": "small smooth organic",
+ "size_hint": "about 10 cm wide",
+ "real_size_m": {
+  "x": 0.0976,
+  "y": 0.0959,
+  "z": 0.0854
+ },
+ "source": {
+  "polyhaven_id": "food_apple_01",
+  "page": "https://polyhaven.com/a/food_apple_01",
+  "authors": [
+   "Oliver Harries"
+  ],
+  "license": "CC0",
+  "files_hash": "caabd8553fb0598968bd2fc19e0dd012f80e9546",
+  "dimensions_mm": [
+   97.56118059158325,
+   95.90170904994011,
+   85.38994403897959
+  ],
+  "polycount": 7012
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 4019,
+  "tris": 7012,
+  "sha256": "3a2a8d3a4c2b100b3bcb1f35f374229af0453ab90dd39253f3ae52ffd3034012",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}
