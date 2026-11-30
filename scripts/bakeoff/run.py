@@ -106,6 +106,10 @@ class TripoSG:
         # TripoSG's fast decoder needs the compiled `diso` CUDA kernels. We use its marching-cubes path
         # (use_flash_decoder=False), so a stub module is enough for the import.
         sys.modules.setdefault("diso", types.SimpleNamespace(DiffDMC=None))
+        # diffusers 0.43 dropped its LayerNorm wrapper, which has been plain torch.nn.LayerNorm since torch 2.1
+        import diffusers.models.normalization as dn
+        if not hasattr(dn, "LayerNorm"):
+            dn.LayerNorm = torch.nn.LayerNorm
         sys.path.insert(0, str(THIRD / "TripoSG"))
         sys.path.insert(0, str(THIRD / "TripoSG" / "scripts"))
         from triposg.pipelines.pipeline_triposg import TripoSGPipeline
@@ -152,7 +156,61 @@ class TripoSG:
         return trimesh.Trimesh(out[0].astype(np.float32), np.ascontiguousarray(out[1]))
 
 
-ADAPTERS = {"hy-mini": Hunyuan, "hy-mv": HunyuanMV, "triposg": TripoSG}
+# ---------------------------------------------------------------- Stable Fast 3D
+
+class SF3D:
+    """Shape only: we stop after the marching-tetrahedra mesh, before SF3D's UV unwrap and texture bake.
+
+    So its compiled `texture_baker` / `uv_unwrapper` extensions aren't needed (stubbed), and no bf16 autocast
+    (Pascal has no bf16). Its DINOv2 encoder is built from config only: the weights are inside SF3D's own
+    model.safetensors, so the separate 1.2 GB facebook/dinov2-large download is skipped."""
+    settings = dict(isosurface="marching tetrahedra, res 160 (model default)", remesh="none", texture="not baked")
+
+    def __init__(self):
+        sys.modules.setdefault("texture_baker", types.SimpleNamespace(TextureBaker=lambda: None))
+        sys.modules.setdefault("uv_unwrapper", types.SimpleNamespace(Unwrapper=lambda: None))
+        sys.path.insert(0, str(THIRD / "stable-fast-3d"))
+        import transformers.pytorch_utils as tpu
+        if not hasattr(tpu, "find_pruneable_heads_and_indices"):
+            # removed in transformers 5; SF3D's copy of DINOv2 imports it but only head pruning uses it
+            tpu.find_pruneable_heads_and_indices = lambda *a, **k: (_ for _ in ()).throw(
+                NotImplementedError("head pruning is not used"))
+        from sf3d.models.tokenizers import dinov2 as sf_dino
+        from transformers import Dinov2Config
+
+        def from_config_only(name, *a, **k):
+            return sf_dino.Dinov2Model(Dinov2Config.from_pretrained(name))  # config.json only, ~1 kB
+
+        sf_dino.Dinov2Model.from_pretrained = from_config_only
+        from sf3d.system import SF3D as Model
+
+        m = Model.from_pretrained(str(MODELS / "stabilityai" / "stable-fast-3d"),
+                                  config_name="config.yaml", weight_name="model.safetensors")
+        self.m = m.to(CUDA).eval()
+
+    def methods(self):
+        return ["A_one_photo", "C_hero"]
+
+    def generate(self, images: list, method: str):
+        import trimesh
+        from sf3d.utils import create_intrinsic_from_fov_deg, default_cond_c2w
+
+        m, cfg = self.m, self.m.cfg
+        # mirrors SF3D.run_image for one image; its demo uses foreground_ratio 0.85, the same fill our prep uses
+        with torch.no_grad():
+            mask, rgb = m.prepare_image(images[0])
+            c2w = default_cond_c2w(cfg.default_distance).to(CUDA)
+            intr, intr_n = create_intrinsic_from_fov_deg(cfg.default_fovy_deg, cfg.cond_image_size, cfg.cond_image_size)
+            batch = {"rgb_cond": m.image_processor(rgb, cfg.cond_image_size),
+                     "mask_cond": m.image_processor(mask, cfg.cond_image_size),
+                     "c2w_cond": c2w.view(1, 1, 4, 4), "intrinsic_cond": intr.to(CUDA).view(1, 1, 3, 3),
+                     "intrinsic_normed_cond": intr_n.to(CUDA).view(1, 1, 3, 3)}
+            codes, _ = m.get_scene_codes(batch)
+            mesh = m.triplane_to_meshes(codes)[0]
+        return trimesh.Trimesh(mesh.v_pos.cpu().numpy(), mesh.t_pos_idx.cpu().numpy())
+
+
+ADAPTERS = {"hy-mini": Hunyuan, "hy-mv": HunyuanMV, "triposg": TripoSG, "sf3d": SF3D}
 
 
 def main():
