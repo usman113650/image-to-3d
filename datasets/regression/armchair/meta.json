@@ -1,0 +1,58 @@
+{
+ "id": "armchair",
+ "name": "Arm Chair 01",
+ "class": "large, soft + carved wood",
+ "size_hint": "about 1.07 m tall",
+ "real_size_m": {
+  "x": 0.8484,
+  "y": 0.7658,
+  "z": 1.0651
+ },
+ "source": {
+  "polyhaven_id": "ArmChair_01",
+  "page": "https://polyhaven.com/a/ArmChair_01",
+  "authors": [
+   "Kirill Sannikov"
+  ],
+  "license": "CC0",
+  "files_hash": "8a04a102d4a1e1a480bc4288384d4a2dfd649608",
+  "dimensions_mm": [
+   848.4309017658234,
+   765.7602727413177,
+   1065.087635157397
+  ],
+  "polycount": 5626
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 3758,
+  "tris": 5626,
+  "sha256": "9fceefc19dc594cdaa2e9218769e4f6e719da92abd3fe6a287e1d1644ab61c01",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

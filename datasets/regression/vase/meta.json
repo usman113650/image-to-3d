@@ -1,0 +1,58 @@
+{
+ "id": "vase",
+ "name": "Ceramic Vase 01",
+ "class": "round / lathe",
+ "size_hint": "about 40 cm tall",
+ "real_size_m": {
+  "x": 0.2036,
+  "y": 0.2036,
+  "z": 0.4003
+ },
+ "source": {
+  "polyhaven_id": "ceramic_vase_01",
+  "page": "https://polyhaven.com/a/ceramic_vase_01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0",
+  "files_hash": "989b1a754be36032e5d643c9c333a08e218c65cf",
+  "dimensions_mm": [
+   204.87193763256073,
+   206.37669414281845,
+   401.379804010503
+  ],
+  "polycount": 2548
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 6590,
+  "tris": 10296,
+  "sha256": "d306cc516495e12135cd0366a445aa18bbce7629f879cc449f908273f2bf1513",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

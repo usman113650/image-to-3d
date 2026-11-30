@@ -1,0 +1,58 @@
+{
+ "id": "bust",
+ "name": "Marble Bust 01",
+ "class": "organic, face",
+ "size_hint": "about 52 cm tall",
+ "real_size_m": {
+  "x": 0.2717,
+  "y": 0.2997,
+  "z": 0.5149
+ },
+ "source": {
+  "polyhaven_id": "marble_bust_01",
+  "page": "https://polyhaven.com/a/marble_bust_01",
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "license": "CC0",
+  "files_hash": "7a118fddaa2d7823e16cf3647b9075d373a81164",
+  "dimensions_mm": [
+   271.7496156692505,
+   299.713671207428,
+   514.9431824684143
+  ],
+  "polycount": 17456
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 9746,
+  "tris": 17456,
+  "sha256": "21e1902f2a7cb54e8ce9b5120f31a36cba1865bca94f783f6efbfb207ff83831",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

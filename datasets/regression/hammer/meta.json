@@ -1,0 +1,58 @@
+{
+ "id": "hammer",
+ "name": "Cross Pein Hammer",
+ "class": "long thin tool",
+ "size_hint": "about 30 cm long",
+ "real_size_m": {
+  "x": 0.0991,
+  "y": 0.0243,
+  "z": 0.3002
+ },
+ "source": {
+  "polyhaven_id": "cross_pein_hammer",
+  "page": "https://polyhaven.com/a/cross_pein_hammer",
+  "authors": [
+   "Tics"
+  ],
+  "license": "CC0",
+  "files_hash": "a92f2d9be69db49e6aacc1cef8c38d88f80a14a5",
+  "dimensions_mm": [
+   99.07165542244911,
+   24.275743402540684,
+   300.2498894929886
+  ],
+  "polycount": 2124
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 1432,
+  "tris": 2124,
+  "sha256": "7b7745bc76781e851cd3d58fab41085cd832c2d485d942e73972e2c9d71002a6",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [
+   "inputs/C_hero/00.png"
+  ],
+  "D_multiview": [
+   "inputs/D_multiview/00_front.png",
+   "inputs/D_multiview/01_right.png",
+   "inputs/D_multiview/02_back.png",
+   "inputs/D_multiview/03_left.png"
+  ]
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}
