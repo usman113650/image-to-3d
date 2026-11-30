@@ -9,7 +9,7 @@ where things stand and where they live.
 |-|-|
 | M0 setup | Done (PR 1). `scripts/doctor.py` checks the machine. |
 | M1 regression set | Done (PR 2). 10 CC0 objects in `datasets/regression/` with GT meshes and inputs A–D. Never delete or re-render. |
-| M2 generator bake-off | **In progress.** Harness written; all weights downloaded and checked (sizes match the Hub, headers parse); **no model has been run yet.** |
+| M2 generator bake-off | **Done (PR 3), awaiting merge.** 80/80 runs scored. Default: Hunyuan3D-2mv + 2–4 photos; one-image fallback Hunyuan3D-2mini. See `docs/stages/generate.md`. |
 
 ## M2: what is ready and what is next
 
@@ -30,19 +30,14 @@ Model adapters in `run.py` and which inputs each gets:
 | Key | Model | Inputs | Notes |
 |-|-|-|-|
 | `hy-mini` | Hunyuan3D-2mini turbo, 5 steps, FlashVDM | A, C | |
-| `hy-mv` | Hunyuan3D-2mv turbo, 5 steps | B, D | Hunyuan's "left" view = our `01_right` file (object faces image-left). **Unverified**: run one asset with the mapping swapped to confirm |
+| `hy-mv` | Hunyuan3D-2mv turbo, 5 steps | B, D | Hunyuan's "left" view = our `01_right` file (object faces image-left). Swap test inconclusive (<7%, mixed); kept |
 | `triposg` | TripoSG, 50 steps | A, C | Uses its marching-cubes decoder, so the `diso` CUDA kernels aren't needed |
-| `sf3d` | Stable Fast 3D | A, C | **Adapter not written yet.** Needs its `texture_baker` / `uv_unwrapper` extensions built (CPU build is fine) and must run without bf16 autocast (Pascal). Its pinned `transformers==4.42.3` may clash with the venv; use a separate venv if so |
+| `sf3d` | Stable Fast 3D | A, C | Shape only: stops at its marching-tetrahedra mesh, before UV unwrap and texture bake, so its compiled extensions are stubbed. fp32, no bf16. DINOv2 built from config (weights are in SF3D's file), so no extra 1.2 GB download |
 
 Verified so far: the scorer recovers a known rotation + scale exactly on GT copies; renders work; background
-removal on A/B looks clean on all 10 objects. **Not verified:** that each adapter loads and fits in 8 GB.
+removal on A/B looks clean on all 10 objects. All four adapters run within 6.2 GB. Working pins: transformers 4.57.6, diffusers 0.35.2, huggingface_hub 0.36.2 (transformers 5 breaks Hunyuan's DINOv2 keys).
 
-Next steps, in order (only when the user says the PC is free; another project was using it):
-1. Smoke test each adapter on one asset: `C:/i23d/venv/Scripts/python.exe scripts/bakeoff/run.py hy-mini --assets apple`
-2. Write the `sf3d` adapter.
-3. Full runs per model, then `report.py`. Rough guess: a few minutes per run, 80 runs.
-4. Show the user the sheets and a table (per model × method: mean Chamfer, F1, seconds, peak VRAM), recommend
-   a default generator and input method, open the PR, write `docs/stages/generate.md`.
+Next: M3 (engine skeleton) per `docs/PLAN.md`, wrapping the chosen generator behind `generate()`.
 
 Known limits to say when reporting: inputs are renders, not real photos; GT meshes lack normal-map detail; the
 apple is nearly a sphere, so it separates models poorly (a plain sphere scores 1.3 % Chamfer on it).
