@@ -10,4 +10,7 @@ sides is ambiguous.
 
 **Current number.** The regression table reports the largest error of the three real dimensions. The hint
 fixes one side, so the error on the other two comes from the generated proportions and the generator's axes.
-With Hunyuan it has not been measured yet **[unverified]**.
+On 2026-11-30 the mean was **8.5 %** with hy-mv on
+method B, and 10.6 % with hy-mini on method A. The worst errors are on thin sides: the hammer comes out
+about 6 mm too deep on a 24 mm depth (25 %), and the watering can's B depth is +18 %. Those errors come
+from the generated proportions, not from scale. The other sides are mostly within 3–7 %.

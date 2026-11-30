@@ -37,9 +37,11 @@ swapping the two views: the difference was under 7% either way, and neither orde
 
 **In the engine.** `engine/i23d/generators/`: `hy-mv` and `hy-mini` are ported from the bake-off with the
 same settings, and `auto` picks between them by the number of views. `placeholder` is an ellipsoid with the
-object's proportions, used for tests on machines without the GPU. The Hunyuan output is assumed to be
-Y-up with its front towards +Z, which is not yet checked **[unverified]**. The scale column of the
-regression table will show it if that is wrong.
+object's proportions, used for tests on machines without the GPU. Hunyuan's output is Y-up with its front
+towards +Z, the same as the engine frame, so no rotation is needed. This was checked on 2026-11-30: rendered
+next to the GT, and the best fit about up was at 0° for all 7 non-round assets in B (drill: 1.5 % of the
+diagonal at 0°, 12 % at 90°). In the engine, hy-mv takes 62–67 s per asset once loaded (the load is 71–78 s,
+once per worker), and hy-mini takes 28–32 s (load 55 s). Both peak at 4.9 GB.
 
 **Reproduce.** `run.py <model>` writes the meshes, then `report.py` writes the scores, renders and sheets.
 Outputs go to `D:\i23d_out\bakeoff\`.

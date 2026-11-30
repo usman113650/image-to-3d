@@ -10,7 +10,7 @@ where things stand and where they live.
 | M0 setup | Done (PR 1). `scripts/doctor.py` checks the machine. |
 | M1 regression set | Done (PR 2). 10 CC0 objects in `datasets/regression/` with GT meshes and inputs A–D. Never delete or re-render. |
 | M2 generator bake-off | Done (PRs 3, 4). 80/80 runs scored. Default: Hunyuan3D-2mv + 2–4 photos; one-image fallback Hunyuan3D-2mini. See `docs/stages/generate.md`. |
-| M3 engine skeleton | **In review (PR 5).** `engine/i23d/`: stage contract, cache, worker, `i23d run` CLI, stages ingest → prepare → generate → scale → export. See `docs/engine.md`. Tested in the cloud with the placeholder generator; the real Hunyuan run on the PC is still to do. |
+| M3 engine skeleton | Done (PR 5). `engine/i23d/`: stage contract, cache, worker, `i23d run` CLI, stages ingest → prepare → generate → scale → export. See `docs/engine.md`. Gate passed on the PC on 2026-11-30: `i23d run` with hy-mv exported the vase to `.glb`, and all 20 regression runs (B and A) were ok. Outputs are in `D:\i23d_out\m3\`. |
 
 ## M2: what is ready and what is next
 
@@ -57,6 +57,7 @@ ideal rendered D beats C).
 | rembg u2net | `C:\Users\usman\.rembg\models\u2net\` |
 | Model code (not in repo) | `C:\i23d\third_party\` Hunyuan3D-2 @ f8db630, TripoSG @ fc5c409, stable-fast-3d @ ff21fc4 |
 | Bake-off outputs (not committed) | `D:\i23d_out\bakeoff\` |
+| Engine (editable, `--no-deps`) | `uv pip install --python C:\i23d\venv\Scripts\python.exe -c C:\i23d\constraints.txt --no-deps -e engine`; runs in `D:\i23d_out\runs\`, cache in `D:\i23d_out\cache\` |
 | Blender | `C:\Program Files\Blender Foundation\Blender 4.5\blender.exe` |
 
 Hugging Face: the user is logged in on the PC (needed for gated Stable Fast 3D). `hf.exe` fails in an
