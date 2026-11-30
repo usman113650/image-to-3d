@@ -1,0 +1,84 @@
+"""generate: images -> raw mesh, with a pretrained shape model behind one interface (generators/)."""
+from __future__ import annotations
+
+import time
+
+from PIL import Image
+
+from .. import generators as G
+from ..stage import Params, Stage, StageError, StageResult, Warn
+from . import _mesh
+
+
+class GenerateParams(Params):
+    model: str = "auto"  # auto: hy-mv for 2-4 views, hy-mini for one image (the M2 choice)
+    seed: int = 0
+    steps: int | None = None
+    resolution: int | None = None
+
+
+class Generate(Stage):
+    id = "generate"
+    title = "Generate the shape"
+    version = 1
+    Params = GenerateParams
+    needs = ("prepare",)
+    gates = {"faces": (">", 0)}
+
+    def run(self, ctx, p: GenerateParams) -> StageResult:
+        prep = ctx.input("prepare")
+        names = prep.data["views"]
+        key = G.choose(p.model, len(names))
+        reg = G.available()
+        if key not in reg:
+            raise StageError(f"unknown generator {key!r}", f"use one of auto, {', '.join(sorted(reg))}")
+        cls = reg[key]
+        warns: list[Warn] = []
+        views = [G.View(Image.open(prep.path(n)).convert("RGBA"), n) for n in names]
+        if len(views) < cls.min_views:
+            raise StageError(f"{cls.title} needs at least {cls.min_views} views, got {len(views)}",
+                             "add images, or use model=auto")
+        if len(views) > cls.max_views:
+            warns.append(Warn("views_unused", f"{cls.title} takes {cls.max_views} view(s); using "
+                              f"{'the front' if cls.max_views == 1 else 'the first ' + str(cls.max_views)}",
+                              "use model=auto to pick the multi-view model"))
+            views = sorted(views, key=lambda v: v.name != "front")[: cls.max_views]
+
+        ctx.progress(0.0, f"loading {cls.title}")
+        was_loaded = G.loaded_key() == key
+        t = time.perf_counter()
+        gen = G.get(key)
+        load_s = 0.0 if was_loaded else time.perf_counter() - t
+        hints = G.Hints(seed=p.seed, steps=p.steps, resolution=p.resolution)
+        ctx.progress(0.1, f"generating with {cls.title}")
+        peak = _reset_peak()
+        t = time.perf_counter()
+        mesh = gen.generate(views, hints)
+        gen_s = time.perf_counter() - t
+        _mesh.save(mesh, ctx.dir / "raw.glb")
+        metrics = {"model": key, **_mesh.stats(mesh), "load_s": round(load_s, 1), "generate_s": round(gen_s, 1)}
+        if peak:
+            metrics["peak_vram_gb"] = peak()
+        if key == "placeholder":
+            warns.append(Warn("placeholder", "the placeholder generator makes an ellipsoid, not the object",
+                              "use model=auto on a machine with the GPU set up"))
+        return StageResult(files={"mesh": "raw.glb"},
+                           data={"model": key, "views": [v.name for v in views], "settings": gen.settings(hints)},
+                           metrics=metrics, warnings=warns)
+
+
+def _reset_peak():
+    try:
+        import torch
+    except ImportError:
+        return None
+    if not torch.cuda.is_available():
+        return None
+    torch.cuda.synchronize()
+    torch.cuda.reset_peak_memory_stats()
+
+    def read():
+        torch.cuda.synchronize()
+        return round(torch.cuda.max_memory_allocated() / 2**30, 2)
+
+    return read

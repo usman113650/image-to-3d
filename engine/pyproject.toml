@@ -1,0 +1,30 @@
+[project]
+name = "i23d"
+version = "0.1.0"
+description = "Images of an object to a production-ready 3D asset: the pipeline engine"
+requires-python = ">=3.12"
+# Exact versions match C:\i23d\venv (scripts/bakeoff/requirements.lock.txt). Torch is not listed: it is
+# installed once, pinned to the cu126 build (the last one for Pascal), and must never be changed by pip.
+dependencies = [
+    "numpy>=2.0",
+    "pillow>=10",
+    "pydantic>=2.6",
+    "trimesh>=4.0",
+]
+
+[project.optional-dependencies]
+rembg = ["rembg>=2.0.50"]  # background removal for photos without alpha
+test = ["pytest>=8"]
+
+[project.scripts]
+i23d = "i23d.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["i23d*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

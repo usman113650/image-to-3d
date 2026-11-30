@@ -1,0 +1,143 @@
+import json
+
+import numpy as np
+import pytest
+import trimesh
+
+from conftest import blob
+from i23d.job import Job
+from i23d.pipeline import Pipeline
+
+
+def run(job):
+    events = []
+    last = Pipeline().run(job, emit=events.append)
+    return last, events
+
+
+def done_stages(events, cached=None):
+    return [e["stage"] for e in events if e["type"] == "stage_done" and (cached is None or e["cached"] == cached)]
+
+
+def test_end_to_end_multiview(views, home):
+    job = Job(images=views, size="about 90 cm tall", params={"generate": {"model": "placeholder"}},
+              formats=["glb", "obj"])
+    last, events = run(job)
+    assert last["type"] == "job_done", last
+    assert done_stages(events) == ["ingest", "prepare", "generate", "scale", "export"]
+    m = trimesh.load(home / "runs" / "00_front" / "asset.glb", force="mesh")
+    lo, hi = m.bounds
+    assert hi[1] - lo[1] == pytest.approx(0.9, rel=1e-4)  # height set from the words
+    assert lo[1] == pytest.approx(0, abs=1e-6)  # stands on the floor
+    assert (hi[0] - lo[0]) == pytest.approx(0.45, rel=0.02)  # front blob is 300 x 600 px
+    assert (hi[2] - lo[2]) == pytest.approx(0.30, rel=0.02)  # side blob is 200 px wide
+    assert (home / "runs" / "00_front" / "asset.obj").exists()
+    rep = json.loads((home / "runs" / "00_front" / "report.json").read_text())
+    assert rep["stages"]["prepare"]["metrics"]["mask"] == "alpha"
+
+
+def test_cache_reuses_and_reruns_only_downstream(views, home):
+    job = Job(images=views, size="90 cm tall", params={"generate": {"model": "placeholder"}})
+    run(job)
+    _, ev = run(job)
+    assert done_stages(ev, cached=False) == []
+    _, ev = run(job.model_copy(update={"size": "1.2 m tall"}))
+    assert done_stages(ev, cached=False) == ["scale", "export"]
+    _, ev = run(job.model_copy(update={"params": {"generate": {"model": "placeholder", "resolution": 3}}}))
+    assert done_stages(ev, cached=False) == ["generate", "scale", "export"]
+    _, ev = run(job.model_copy(update={"use_cache": False}))
+    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "export"]
+
+
+def test_changed_image_reruns_everything(views, home):
+    job = Job(images=views, size="90 cm tall", params={"generate": {"model": "placeholder"}})
+    run(job)
+    blob(views[0], box=(100, 100, 500, 700))
+    _, ev = run(job)
+    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "export"]
+
+
+def test_single_image_auto_picks_mini_and_order_names(tmp_path, home):
+    one = blob(tmp_path / "chair.png")
+    last, ev = run(Job(images=[one], size="1 m", stop_after="prepare"))
+    assert last["type"] == "job_done" and done_stages(ev) == ["ingest", "prepare"]
+    from i23d.generators import choose
+
+    assert choose("auto", 1) == "hy-mini" and choose("auto", 3) == "hy-mv"
+
+
+def test_unnamed_views_taken_in_order_with_warning(tmp_path, home):
+    paths = [blob(tmp_path / f"img{i}.png") for i in range(3)]
+    last, ev = run(Job(images=paths, size="1 m", stop_after="ingest"))
+    ing = [e for e in ev if e["type"] == "stage_done"][0]
+    assert [w["code"] for w in ing["warnings"]] == ["views_by_order"]
+
+
+@pytest.mark.parametrize("job_kw,stage,needle", [
+    ({"size": "90 x 40 cm"}, "scale", "one measurement"),
+    ({"formats": ["fbx"]}, "export", "M7"),
+    ({"params": {"prepare": {"fill": "big"}}}, "prepare", "bad settings"),
+    ({"params": {"retopo": {}}}, None, "unknown stages"),
+    ({"stop_after": "bake"}, None, "unknown stage"),
+])
+def test_user_errors_are_clear(views, home, job_kw, stage, needle):
+    params = {"generate": {"model": "placeholder"}, **job_kw.pop("params", {})}
+    last, _ = run(Job(images=views, size=job_kw.pop("size", "1 m"), params=params, **job_kw))
+    assert last["type"] == "job_failed" and last["stage"] == stage and needle in last["error"], last
+    assert "trace" not in last
+
+
+def test_too_many_images(tmp_path, home):
+    paths = [blob(tmp_path / f"{n}.png") for n in ("front", "right", "back", "left", "top")]
+    last, _ = run(Job(images=paths))
+    assert last["type"] == "job_failed" and "at most 4" in last["error"]
+
+
+def test_no_size_warns_and_keeps_scale(views, home):
+    last, ev = run(Job(images=views, params={"generate": {"model": "placeholder"}}))
+    sc = [e for e in ev if e["type"] == "stage_done" and e["stage"] == "scale"][0]
+    assert last["type"] == "job_done" and sc["metrics"]["scale_factor"] == 1.0
+    assert [w["code"] for w in sc["warnings"]] == ["no_size"]
+
+
+def test_photo_without_alpha_uses_border_key(tmp_path, home, monkeypatch):
+    import i23d.images as I
+
+    monkeypatch.setattr(I, "rembg_available", lambda: False)
+    p = blob(tmp_path / "front.png", alpha=False)
+    last, ev = run(Job(images=[p], size="1 m", params={"generate": {"model": "placeholder"}}))
+    prep = [e for e in ev if e["type"] == "stage_done" and e["stage"] == "prepare"][0]
+    assert prep["metrics"]["mask"] == "border" and "rough_mask" in [w["code"] for w in prep["warnings"]]
+    m = trimesh.load(home / "runs" / "front" / "asset.glb", force="mesh")
+    ext = m.bounds[1] - m.bounds[0]
+    assert ext[1] == pytest.approx(1.0) and ext[0] == pytest.approx(0.5, rel=0.02)
+
+
+def test_hunyuan_without_gpu_fails_with_a_fix(views, home):
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            pytest.skip("has a GPU")
+    except ImportError:
+        pass
+    last, _ = run(Job(images=views, size="1 m"))
+    assert last["type"] == "job_failed" and last["stage"] == "generate" and "placeholder" in last["fix"]
+
+
+def test_bug_in_a_stage_keeps_trace_and_cleans_tmp(views, home):
+    from i23d.pipeline import default_stages
+    from i23d.stage import Stage
+
+    class Boom(Stage):
+        id = "boom"
+        needs = ("ingest",)
+
+        def run(self, ctx, p):
+            (ctx.dir / "half.txt").write_text("x")
+            raise RuntimeError("kaboom")
+
+    pipe = Pipeline([default_stages()[0], Boom()])
+    last = pipe.run(Job(images=views))
+    assert last["type"] == "job_failed" and "kaboom" in last["error"] and "trace" in last
+    assert not list((home / "cache" / "boom").glob("*"))

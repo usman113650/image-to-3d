@@ -9,7 +9,8 @@ where things stand and where they live.
 |-|-|
 | M0 setup | Done (PR 1). `scripts/doctor.py` checks the machine. |
 | M1 regression set | Done (PR 2). 10 CC0 objects in `datasets/regression/` with GT meshes and inputs A–D. Never delete or re-render. |
-| M2 generator bake-off | **Done (PR 3), awaiting merge.** 80/80 runs scored. Default: Hunyuan3D-2mv + 2–4 photos; one-image fallback Hunyuan3D-2mini. See `docs/stages/generate.md`. |
+| M2 generator bake-off | Done (PRs 3, 4). 80/80 runs scored. Default: Hunyuan3D-2mv + 2–4 photos; one-image fallback Hunyuan3D-2mini. See `docs/stages/generate.md`. |
+| M3 engine skeleton | **In review (PR 5).** `engine/i23d/`: stage contract, cache, worker, `i23d run` CLI, stages ingest → prepare → generate → scale → export. See `docs/engine.md`. Tested in the cloud with the placeholder generator; the real Hunyuan run on the PC is still to do. |
 
 ## M2: what is ready and what is next
 
@@ -37,7 +38,7 @@ Model adapters in `run.py` and which inputs each gets:
 Verified so far: the scorer recovers a known rotation + scale exactly on GT copies; renders work; background
 removal on A/B looks clean on all 10 objects. All four adapters run within 6.2 GB. Working pins: transformers 4.57.6, diffusers 0.35.2, huggingface_hub 0.36.2 (transformers 5 breaks Hunyuan's DINOv2 keys).
 
-Next: M3 (engine skeleton) per `docs/PLAN.md`, wrapping the chosen generator behind `generate()`.
+Next after M3: M4 (retopo) per `docs/PLAN.md`.
 
 Known limits to say when reporting: inputs are renders, not real photos; GT meshes lack normal-map detail; the
 apple is nearly a sphere, so it separates models poorly (a plain sphere scores 1.3 % Chamfer on it).

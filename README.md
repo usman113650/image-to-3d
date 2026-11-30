@@ -6,7 +6,8 @@ maps and PBR textures, exported as `.glb`, `.fbx` and `.obj`.
 
 Everything runs locally on the user's GPU. There are no paid or online services.
 
-Status: setup (milestone M0). See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+Status: engine skeleton (milestone M3). See [docs/PLAN.md](docs/PLAN.md) for the plan and
+[docs/engine.md](docs/engine.md) for the engine and CLI.
 
 ## Check a machine
 
