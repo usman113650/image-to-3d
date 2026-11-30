@@ -54,9 +54,9 @@ def add_wire(o):
     bm.free()
     mean = sum(lens) / max(len(lens), 1)
     o.data.materials.append(mat("clay", (0.75, 0.75, 0.75)))
-    o.data.materials.append(mat("wire", (0.05, 0.12, 0.35)))
+    o.data.materials.append(mat("wire", (0.0, 0.03, 0.15)))
     w = o.modifiers.new("wire", "WIREFRAME")
-    w.thickness = mean * 0.06
+    w.thickness = mean * 0.12
     w.use_replace = False
     w.use_even_offset = False
     w.material_offset = 1
