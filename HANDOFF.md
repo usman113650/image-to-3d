@@ -32,16 +32,15 @@ Model adapters in `run.py` and which inputs each gets:
 | `hy-mini` | Hunyuan3D-2mini turbo, 5 steps, FlashVDM | A, C | |
 | `hy-mv` | Hunyuan3D-2mv turbo, 5 steps | B, D | Hunyuan's "left" view = our `01_right` file (object faces image-left). **Unverified**: run one asset with the mapping swapped to confirm |
 | `triposg` | TripoSG, 50 steps | A, C | Uses its marching-cubes decoder, so the `diso` CUDA kernels aren't needed |
-| `sf3d` | Stable Fast 3D | A, C | **Adapter not written yet.** Needs its `texture_baker` / `uv_unwrapper` extensions built (CPU build is fine) and must run without bf16 autocast (Pascal). Its pinned `transformers==4.42.3` may clash with the venv; use a separate venv if so |
+| `sf3d` | Stable Fast 3D | A, C | Shape only: stops at its marching-tetrahedra mesh, before UV unwrap and texture bake, so its compiled extensions are stubbed. fp32, no bf16. DINOv2 built from config (weights are in SF3D's file), so no extra 1.2 GB download |
 
 Verified so far: the scorer recovers a known rotation + scale exactly on GT copies; renders work; background
-removal on A/B looks clean on all 10 objects. **Not verified:** that each adapter loads and fits in 8 GB.
+removal on A/B looks clean on all 10 objects. All four adapters import cleanly (diffusers / transformers 5 gaps are shimmed in `run.py`). **Not verified:** that each adapter loads and fits in 8 GB.
 
 Next steps, in order (only when the user says the PC is free; another project was using it):
 1. Smoke test each adapter on one asset: `C:/i23d/venv/Scripts/python.exe scripts/bakeoff/run.py hy-mini --assets apple`
-2. Write the `sf3d` adapter.
-3. Full runs per model, then `report.py`. Rough guess: a few minutes per run, 80 runs.
-4. Show the user the sheets and a table (per model × method: mean Chamfer, F1, seconds, peak VRAM), recommend
+2. Full runs per model, then `report.py`. Rough guess: a few minutes per run, 80 runs.
+3. Show the user the sheets and a table (per model × method: mean Chamfer, F1, seconds, peak VRAM), recommend
    a default generator and input method, open the PR, write `docs/stages/generate.md`.
 
 Known limits to say when reporting: inputs are renders, not real photos; GT meshes lack normal-map detail; the
