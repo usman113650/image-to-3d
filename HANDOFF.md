@@ -1,0 +1,77 @@
+# Handoff (2026-11-30)
+
+Start here in a new session. Read `CLAUDE.md` (rules) and `docs/PLAN.md` (plan) first; this page only says
+where things stand and where they live.
+
+## Where the milestones are
+
+| # | State |
+|-|-|
+| M0 setup | Done (PR 1). `scripts/doctor.py` checks the machine. |
+| M1 regression set | Done (PR 2). 10 CC0 objects in `datasets/regression/` with GT meshes and inputs A–D. Never delete or re-render. |
+| M2 generator bake-off | **In progress.** Harness written; all weights downloaded and checked (sizes match the Hub, headers parse); **no model has been run yet.** |
+
+## M2: what is ready and what is next
+
+Harness in `scripts/bakeoff/`:
+
+| File | What it does |
+|-|-|
+| `download.py` | Fetches only the safetensors the bake-off needs to `C:\i23d\models\<org>\<repo>`, with retry/resume |
+| `common.py` | Asset list, input prep (crop + centre on a square; masks from the render for C/D, rembg u2net for photos A/B, cached in `D:\i23d_out\bakeoff\_prepared`) |
+| `run.py <model>` | One model per process, fp32, seed 0, parks idle sub-networks in RAM so it fits 8 GB. Writes `mesh.glb` + `run.json` (seconds, peak VRAM) per asset/method |
+| `score.py` | Aligns the generated mesh to GT (24 axis rotations × 24 yaw steps, bbox scale, then similarity ICP) and reports Chamfer (% of GT diagonal) and F-score at 1 % / 2 % |
+| `render_views.py` | Blender Workbench, grey clay, front-3/4 and back-3/4 views framed on the GT |
+| `report.py` | Scores everything, renders aligned views, writes `results.json` and one comparison sheet per asset |
+| `requirements.lock.txt` | Exact packages in the venv when this was written |
+
+Model adapters in `run.py` and which inputs each gets:
+
+| Key | Model | Inputs | Notes |
+|-|-|-|-|
+| `hy-mini` | Hunyuan3D-2mini turbo, 5 steps, FlashVDM | A, C | |
+| `hy-mv` | Hunyuan3D-2mv turbo, 5 steps | B, D | Hunyuan's "left" view = our `01_right` file (object faces image-left). **Unverified**: run one asset with the mapping swapped to confirm |
+| `triposg` | TripoSG, 50 steps | A, C | Uses its marching-cubes decoder, so the `diso` CUDA kernels aren't needed |
+| `sf3d` | Stable Fast 3D | A, C | **Adapter not written yet.** Needs its `texture_baker` / `uv_unwrapper` extensions built (CPU build is fine) and must run without bf16 autocast (Pascal). Its pinned `transformers==4.42.3` may clash with the venv; use a separate venv if so |
+
+Verified so far: the scorer recovers a known rotation + scale exactly on GT copies; renders work; background
+removal on A/B looks clean on all 10 objects. **Not verified:** that each adapter loads and fits in 8 GB.
+
+Next steps, in order (only when the user says the PC is free; another project was using it):
+1. Smoke test each adapter on one asset: `C:/i23d/venv/Scripts/python.exe scripts/bakeoff/run.py hy-mini --assets apple`
+2. Write the `sf3d` adapter.
+3. Full runs per model, then `report.py`. Rough guess: a few minutes per run, 80 runs.
+4. Show the user the sheets and a table (per model × method: mean Chamfer, F1, seconds, peak VRAM), recommend
+   a default generator and input method, open the PR, write `docs/stages/generate.md`.
+
+Known limits to say when reporting: inputs are renders, not real photos; GT meshes lack normal-map detail; the
+apple is nearly a sphere, so it separates models poorly (a plain sphere scores 1.3 % Chamfer on it).
+
+Deliberately left out (say why if asked): TRELLIS v1 (sparse-conv kernels unlikely to build on Pascal/Windows),
+SPAR3D (7.3 GB, overlaps SF3D), the AI-made multi-view for method D (5.6 GB view model; only worth it if the
+ideal rendered D beats C).
+
+## Where things live on the PC
+
+| What | Path |
+|-|-|
+| Repo | `D:\Image to 3D App` (GitHub `usman113650/image-to-3d`) |
+| Python venv (3.12, PyTorch 2.14.1 cu126, pinned) | `C:\i23d\venv`; install with `uv pip install -c C:\i23d\constraints.txt ...` so torch never changes |
+| Model weights (~21.6 GB) | `C:\i23d\models\` (tencent/Hunyuan3D-2mini, tencent/Hunyuan3D-2mv, tencent/Hunyuan3D-2 turbo VAE, VAST-AI/TripoSG, stabilityai/stable-fast-3d) |
+| rembg u2net | `C:\Users\usman\.rembg\models\u2net\` |
+| Model code (not in repo) | `C:\i23d\third_party\` Hunyuan3D-2 @ f8db630, TripoSG @ fc5c409, stable-fast-3d @ ff21fc4 |
+| Bake-off outputs (not committed) | `D:\i23d_out\bakeoff\` |
+| Blender | `C:\Program Files\Blender Foundation\Blender 4.5\blender.exe` |
+
+Hugging Face: the user is logged in on the PC (needed for gated Stable Fast 3D). `hf.exe` fails in an
+Administrator PowerShell; use `C:\i23d\venv\Scripts\python.exe -m huggingface_hub.cli.hf ...` from a normal one.
+Never ask for tokens in chat. Downloads run at about 2 MB/s.
+
+## How the user wants to work
+
+* Cloud sessions for code; the PC only for GPU / Blender work, and only when the user says it is free.
+* No paid or online services. Academic-use licences are fine.
+* Ask before any download over about 500 MB and before deleting anything.
+* One milestone per thread, one PR per change, the user merges. Show results as images. Get approval for each
+  stage before moving on.
+* `PLAN.md` in the repo root is an old untracked draft; `docs/PLAN.md` is the real plan.
