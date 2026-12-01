@@ -20,12 +20,14 @@ class RetopoParams(Params):
     kind: Literal["hard-surface", "organic"] = "hard-surface"  # organic gets smaller quads for curvature
     target_quads: int | None = None  # set to override the budget
     tolerance: float = 0.15  # accepted miss of the budget before retrying
+    fit_p99_pct: float = 0.75  # if the quads stray further than this, raise the budget (shape over budget)
+    max_raises: int = 3  # each raise multiplies the budget by 1.6, up to the platform's cap
 
 
 class Retopo(Stage):
     id = "retopo"
     title = "Quad retopology"
-    version = 1
+    version = 2
     Params = RetopoParams
     needs = ("scale",)
     gates = {"quad_pct": (">=", 98.0), "dist_p99_pct": ("<=", 1.5)}
@@ -42,21 +44,36 @@ class Retopo(Stage):
         ext = cl.reference.bounds[1] - cl.reference.bounds[0]
         bud = B.quad_budget(float(ext.max()), float(cl.reference.area), p.platform, p.kind)
         target = p.target_quads or bud.quads
-        ctx.progress(0.2, f"remeshing to about {target:,} quads")
+        ref_euler = int(len(cl.reference.vertices) - len(cl.reference.edges_unique) + len(cl.reference.faces))
+        surf = Q.Surface(cl.reference)
+        cap = B.QUAD_CAP[p.platform]
         t0 = time.perf_counter()
-        try:
-            rm = autoremesh(cl, target, ctx.dir / "work", exe, tolerance=p.tolerance)
-        except RemeshError as e:
-            raise StageError(str(e), "try another seed or size for the generated mesh, or set retopo.target_quads")
+        rounds = []
+        # The size budget is where we start. Thin or detailed objects (a hammer: a small head on a long handle)
+        # can't keep their shape at it, so the budget is raised until the quads fit the high-poly, up to the cap.
+        # A target set by hand is kept as it is.
+        for r in range(1 + (0 if p.target_quads else p.max_raises)):
+            ctx.progress(0.1 + 0.8 * r / (1 + p.max_raises), f"remeshing to about {target:,} quads")
+            try:
+                rm = autoremesh(cl, target, ctx.dir / f"work{r}", exe, tolerance=p.tolerance)
+            except RemeshError as e:
+                raise StageError(str(e), "try another seed or size for the generated mesh, "
+                                         "or set retopo.target_quads")
+            ctx.check_cancelled()
+            sc = Q.score((rm.verts, rm.faces), cl.reference, surf, ref_euler=ref_euler, n=100_000)
+            rounds.append({"target": target, "faces": sc["faces"], "dist_p99_pct": sc["dist_p99_pct"]})
+            if sc["dist_p99_pct"] <= p.fit_p99_pct or target >= cap:
+                break
+            target = min(cap, round(target * 1.6))
         seconds = round(time.perf_counter() - t0, 2)
-        ctx.check_cancelled()
-        ctx.progress(0.8, "measuring the quads against the high-poly")
         Q.write_obj(ctx.dir / "quads.obj", rm.verts, rm.faces)
         cl.reference.export(str(ctx.dir / "highpoly.ply"))
-        ref_euler = int(len(cl.reference.vertices) - len(cl.reference.edges_unique) + len(cl.reference.faces))
-        sc = Q.score((rm.verts, rm.faces), cl.reference, ref_euler=ref_euler, n=100_000)
 
         warns = [Warn("cleanup", n) for n in cl.notes if n.startswith("pymeshlab")]
+        if len(rounds) > 1:
+            warns.append(Warn("budget_raised", f"the size budget of {rounds[0]['target']:,} quads left the shape "
+                              f"{rounds[0]['dist_p99_pct']:.2f} % off, so it was raised to {target:,}",
+                              "set retopo.target_quads to force a count"))
         if sc["quad_pct"] < 100:
             warns.append(Warn("triangles_left", f"{sc['tris'] + sc['ngons']} faces aren't quads "
                               f"({100 - sc['quad_pct']:.2f} %)", "fix them by hand in Blender, or rerun with "
@@ -78,10 +95,10 @@ class Retopo(Stage):
             "irregular_pct": sc["irregular_pct"], "sj_bad_pct": sc["sj_bad_pct"],
             "dist_p99_pct": sc["dist_p99_pct"], "hausdorff_pct": sc["hausdorff_pct"],
             "dist_mean_pct": sc["dist_mean_pct"], "edge_mm": round(bud.edge_m * 1000, 2),
-            "remesh_s": seconds, "tries": len(rm.tries),
+            "remesh_s": seconds, "tries": len(rm.tries), "budget_quads": bud.quads, "raises": len(rounds) - 1,
         }
         data = {"budget": {"quads": bud.quads, "edge_m": bud.edge_m, "capped": bud.capped,
-                           "platform": p.platform, "kind": p.kind}, "tries": rm.tries,
+                           "platform": p.platform, "kind": p.kind}, "tries": rm.tries, "rounds": rounds,
                 "score": {k: v for k, v in sc.items() if k != "gates"}}
         return StageResult(files={"mesh": "quads.obj", "highpoly": "highpoly.ply"}, data=data, metrics=metrics,
                            warnings=warns)

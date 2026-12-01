@@ -87,3 +87,32 @@ def test_target_override_and_missing_tool(views, home, monkeypatch):
     monkeypatch.setenv("I23D_AUTOREMESHER", str(home / "nope.exe"))
     last, _ = run(Job(images=views, size="1.1 m", stop_after="retopo", params=base))
     assert last["type"] == "job_failed" and last["stage"] == "retopo" and "autoremesher" in last["fix"].lower()
+
+
+def test_budget_raised_until_the_shape_fits(views, home):
+    _, st = run(Job(images=views, size="1 m", stop_after="retopo",
+                    params={"generate": {"model": "placeholder"}, "retopo": {"fit_p99_pct": 0.001}}))
+    m = st["retopo"]["metrics"]
+    t = m["budget_quads"]
+    for _ in range(m["raises"]):
+        t = min(10_000, round(t * 1.6))
+    assert m["raises"] >= 1 and m["target_quads"] == t
+    assert m["raises"] == 3 or t == 10_000  # stops at the pc cap
+    assert "budget_raised" in [w["code"] for w in st["retopo"]["warnings"]]
+
+
+def test_failed_gate_reports_its_reason(views, home):
+    from i23d.pipeline import default_stages
+    from i23d.stage import Stage, StageResult
+
+    class Strict(Stage):
+        id = "strict"
+        needs = ("ingest",)
+        gates = {"score": (">=", 1.0)}
+
+        def run(self, ctx, p):
+            return StageResult(metrics={"score": 0.5})
+
+    last = Pipeline([default_stages()[0], Strict()]).run(Job(images=views))
+    assert last["type"] == "job_failed" and last["stage"] == "strict"
+    assert "strict.score = 0.5, needs >= 1.0" in last["error"]
