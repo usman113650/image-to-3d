@@ -10,7 +10,8 @@ where things stand and where they live.
 | M0 setup | Done (PR 1). `scripts/doctor.py` checks the machine. |
 | M1 regression set | Done (PR 2). 10 CC0 objects in `datasets/regression/` with GT meshes and inputs A–D. Never delete or re-render. |
 | M2 generator bake-off | Done (PRs 3, 4). 80/80 runs scored. Default: Hunyuan3D-2mv + 2–4 photos; one-image fallback Hunyuan3D-2mini. See `docs/stages/generate.md`. |
-| M3 engine skeleton | Done (PR 5). `engine/i23d/`: stage contract, cache, worker, `i23d run` CLI, stages ingest → prepare → generate → scale → export. See `docs/engine.md`. Gate passed on the PC on 2026-11-30: `i23d run` with hy-mv exported the vase to `.glb`, and all 20 regression runs (B and A) were ok. Outputs are in `D:\i23d_out\m3\`. |
+| M3 engine skeleton | Done (PR 5). `engine/i23d/`: stage contract, cache, worker, `i23d run` CLI, stages ingest → prepare → generate → scale → export. See `docs/engine.md`. Gate passed on the PC on 2026-11-30: `i23d run` with hy-mv exported the vase to `.glb`, and all 20 regression runs (B and A) were ok. Renders and tables are in `D:\i23d_out\m3\`; the meshes are in `D:\i23d_out\runs\regression_<asset>_<method>\asset.glb`. |
+| M4 retopo | Step 1 (remesher comparison) done on the PC 2026-12-01, `scripts/retopo/`, results in `docs/stages/retopo.md`. Recommended AutoRemesher; waiting for the user's pick. Step 2: integrate the pick as an engine stage with the real-size budget. |
 
 ## M2: what is ready and what is next
 
@@ -59,6 +60,8 @@ ideal rendered D beats C).
 | Bake-off outputs (not committed) | `D:\i23d_out\bakeoff\` |
 | Engine (editable, `--no-deps`) | `uv pip install --python C:\i23d\venv\Scripts\python.exe -c C:\i23d\constraints.txt --no-deps -e engine`; runs in `D:\i23d_out\runs\`, cache in `D:\i23d_out\cache\` |
 | Blender | `C:\Program Files\Blender Foundation\Blender 4.5\blender.exe` |
+| Remeshers (M4) | `C:\i23d\tools\`: instant-meshes, qremeshify (QuadWild Bi-MDF DLLs), autoremesher 1.2, quadwild-bimdf v0.0.2; zips in `_downloads\`. Running them needs the allow rules for `python.exe scripts/retopo/run.py` in `C:\Users\usman\.claude\settings.json` (added by the user 2026-12-01) |
+| Retopo outputs (not committed) | `D:\i23d_out\retopo\` |
 
 Hugging Face: the user is logged in on the PC (needed for gated Stable Fast 3D). `hf.exe` fails in an
 Administrator PowerShell; use `C:\i23d\venv\Scripts\python.exe -m huggingface_hub.cli.hf ...` from a normal one.
