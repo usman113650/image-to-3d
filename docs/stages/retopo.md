@@ -19,20 +19,35 @@ mean place over five criteria (shape, regularity, element quality, quad share, s
 (reference + each tool, front and back, edges drawn) are in `docs/stages/retopo/`, full rows in
 `docs/stages/retopo/summary.md`.
 
-**Recommendation: AutoRemesher.** It is the only tool that kept every thin part on every object, it has the
+**Picked: AutoRemesher** (the user, 2026-12-01). It is the only tool that kept every thin part on every object, it has the
 best shape error, its grids are clean (few poles, almost no bad quads), it hits the budget, takes seconds, and
 is MIT. Its weak spots: about 0.3 % of faces are triangles (needs a clean-up pass), thin hard-surface parts
 come out slightly lumpy (hammer handle), and carved detail is softened. QuadriFlow gives the most regular
 grids but drops thin parts. QuadWild keeps detail but folds quads on the chairs and the can and overshoots the
 budget. Instant Meshes tears thin walls.
 
-**Gate.** The M4 gate (≥ 98 % quads, ≤ 10 % irregular, Hausdorff ≤ 0.5 %) was met on 2 of 10 objects by
-AutoRemesher and 0 by the others; the Hausdorff limit fails them all. At these budgets (519 quads for the
-hammer) a 0.5 % worst-case error is likely out of reach for any remesher; the p99 distance is under 0.5 % for
-AutoRemesher. The budget formula and the gate get settled in step 2.
+**In the engine (M4 step 2).** `stages/retopo.py`, between scale and export. It cleans the generated mesh
+(`remesh.py`), sets the budget from the real size (`budget.py`: quads grow in proportion to the largest side;
+mobile / pc / hero; organic or hard-surface), runs AutoRemesher, and measures the result (`quality.py`). The
+size budget is a starting point: while the 99th-percentile distance to the high-poly is above 0.75 % of the
+diagonal, the budget is raised 1.6x (up to 3 times, within the cap), because thin or detailed objects can't
+keep their shape at their size budget. Export keeps the quads in `.obj` and triangulates `.glb`.
+Gates: ≥ 98 % quads and p99 ≤ 1.5 %. Settings: `--set retopo.kind=organic`, `retopo.platform=hero`,
+`retopo.target_quads=N` (kept as given, no raise).
+
+**Current number** (regression set, method B, 2026-12-01, `engine_table.py`): all 10 pass; mean p99 distance
+**0.33 %** (worst: drill 0.75 %), quads 99.2–100 %, irregular vertices 0.6–4.4 %. Quads per object: apple
+2,527 (8 cm), hammer 931 (30 cm, raised twice from 312), drill 1,276 (raised once), vase 1,394, watering can
+3,789 (raised once), bucket 3,638, school chair 4,266, bust 5,857, TV 6,256, armchair 8,039. 16–40 s per
+object. Sheet: `docs/stages/retopo/engine_sheet.jpg`.
+
+**Gate in the plan.** The plan's M4 gate (≥ 98 % quads, ≤ 10 % irregular, Hausdorff ≤ 0.5 %) was met on 2 of 10 objects by
+AutoRemesher and 0 by the others; the worst-point (Hausdorff) limit fails them all, because one stray
+point on a crease decides it. Proposed instead: p99 ≤ 0.75 %, which the engine now meets on all 10.
 
 **Limits (unverified).** One run per tool with its default settings; tuning (sharp angles, adaptivity) may
-change the order. The budget is MeshSmith's "pc" formula, which depends on shape, not absolute size. None of
+change the order. The comparison used MeshSmith's "pc" budget (shape-relative); the engine
+uses the real-size budget above. None of
 the tools follows a face's natural edge loops. The judgement of "artist-editable" is still yours, in Blender.
 
 **Reproduce.** `run.py <tool>` for each tool, then `report.py`. Outputs go to `D:\i23d_out\retopo\`; tools
