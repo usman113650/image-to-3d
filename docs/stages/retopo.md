@@ -37,7 +37,7 @@ Gates: ≥ 98 % quads and p99 ≤ 1.5 %. Settings: `--set retopo.kind=organic`, 
 
 **Current number** (regression set, method B, 2026-12-01, `engine_table.py`): all 10 pass; mean p99 distance
 **0.33 %** (worst: drill 0.75 %), quads 99.2–100 %, irregular vertices 0.6–4.4 %. Quads per object: apple
-2,527 (8 cm), hammer 931 (30 cm, raised twice from 312), drill 1,276 (raised once), vase 1,394, watering can
+2,527 (10 cm), hammer 931 (30 cm, raised twice from 312), drill 1,276 (raised once), vase 1,394, watering can
 3,789 (raised once), bucket 3,638, school chair 4,266, bust 5,857, TV 6,256, armchair 8,039. 16–40 s per
 object. Sheet: `docs/stages/retopo/engine_sheet.jpg`.
 
