@@ -34,3 +34,23 @@ def views(tmp_path) -> list[Path]:
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("I23D_HOME", str(tmp_path / "home"))
     return tmp_path / "home"
+
+
+@pytest.fixture(autouse=True)
+def fake_autoremesher(tmp_path_factory, monkeypatch):
+    """Point the retopo stage at a stand-in for AutoRemesher (tests run without the real program)."""
+    import os
+    import stat
+    import sys
+
+    d = tmp_path_factory.mktemp("tools")
+    script = Path(__file__).with_name("fake_autoremesher.py")
+    if os.name == "nt":
+        exe = d / "autoremesher.cmd"
+        exe.write_text(f'@"{sys.executable}" "{script}" %*\n')
+    else:
+        exe = d / "autoremesher"
+        exe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
+        exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("I23D_AUTOREMESHER", str(exe))
+    return exe
