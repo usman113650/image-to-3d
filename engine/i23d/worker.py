@@ -28,6 +28,10 @@ _PRELOAD = "preload"
 
 
 def _loop(jobs, events, cancel) -> None:
+    from . import resources
+
+    resources.apply_to_this_process()  # before numpy/torch load, so their thread pools see the cap
+    _exit_with_parent()
     from .pipeline import Pipeline
 
     pipe = Pipeline()
@@ -48,6 +52,24 @@ def _loop(jobs, events, cancel) -> None:
             pipe.run(Job.model_validate_json(job_json), emit=emit, cancelled=cancel.is_set)
         except BaseException as e:  # never let one job kill the loop silently
             emit({"type": "job_failed", "stage": None, "error": f"worker: {type(e).__name__}: {e}", "fix": ""})
+
+
+def _exit_with_parent(poll_s: float = 2.0) -> None:
+    """End this process when the app or CLI that started it is gone. `daemon=True` only covers a clean exit; after
+    a crash or a killed terminal on Windows an orphaned worker kept the model (many GB) in memory for hours."""
+    import os
+    import threading
+
+    parent = mp.parent_process()
+    if parent is None:
+        return
+
+    def watch():
+        while parent.is_alive():
+            parent.join(poll_s)
+        os._exit(0)
+
+    threading.Thread(target=watch, daemon=True, name="i23d-parent-watch").start()
 
 
 def _preload(key: str, events) -> None:

@@ -1,14 +1,15 @@
 """Hunyuan3D-2mv and Hunyuan3D-2mini (Tencent), shape only. Ported from scripts/bakeoff/run.py, where the
 M2 bake-off picked them (docs/stages/generate.md). Same settings: turbo DiT, 5 steps, octree 380, FlashVDM.
 
-Runs in fp32 (Pascal fp16 is very slow). Only the sub-network that is working sits on the GPU; the others
-wait in system RAM, so it peaks at about 4.9 GB on the GTX 1070.
+Runs in fp32 (Pascal fp16 is very slow). Only the sub-network that is working sits on the GPU, in fp32; the
+others wait in system RAM in fp16, so it peaks at about 4.9 GB on the GTX 1070 and holds half the RAM it did.
 
 Needs the PC set-up from HANDOFF.md: model code in I23D_THIRD_PARTY (default C:\\i23d\\third_party), weights
 in I23D_MODELS (default C:\\i23d\\models), torch 2.14.1+cu126.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 import types
@@ -25,6 +26,70 @@ MODELS = Path(os.environ.get("I23D_MODELS", r"C:\i23d\models"))
 # Hunyuan's output frame. Its meshes are Y-up like glTF; which way the front faces is not yet checked
 # against the engine's +Z front [unverified, check with scripts/regression/engine_table.py on the PC].
 TO_ENGINE = np.eye(3)
+
+
+def _params_to(m, dtype) -> None:
+    """Cast a module's weights only; buffers (embedding tables and the like) stay as they were built, in fp32."""
+    for prm in m.parameters():
+        if prm.is_floating_point() and prm.dtype != dtype:
+            prm.data = prm.data.to(dtype)
+
+
+@contextlib.contextmanager
+def _no_random_init():
+    """Skip random weight init while building modules: the checkpoint replaces every weight, and filling ~2
+    billion numbers on the CPU takes a while."""
+    import torch
+
+    names = ("normal_", "uniform_", "trunc_normal_", "kaiming_uniform_", "kaiming_normal_", "xavier_uniform_",
+             "xavier_normal_", "orthogonal_")
+    saved = {n: getattr(torch.nn.init, n) for n in names if hasattr(torch.nn.init, n)}
+    try:
+        for n in saved:
+            setattr(torch.nn.init, n, lambda t, *a, **k: t)
+        yield
+    finally:
+        for n, f in saved.items():
+            setattr(torch.nn.init, n, f)
+
+
+def _load_lean(cls, repo: str, subfolder: str):
+    """Hunyuan's from_single_file, rebuilt to use less RAM. The original reads the whole fp16 checkpoint into
+    memory, then builds every sub-network in fp32 next to it, and builds a VAE that enable_flashvdm throws away.
+    Here the file is memory-mapped, the DiT and image encoder are built and filled one at a time, then their
+    weights drop to fp16 (exact: they ship in fp16). The modules are the same as the original's; only where their
+    weights wait between uses differs. Needs the same hy3dgen code as the M2 bake-off."""
+    import torch
+    import yaml
+    from hy3dgen.shapegen.pipelines import instantiate_from_config
+    from hy3dgen.shapegen.utils import smart_load_model
+    from safetensors import safe_open
+
+    config_path, ckpt_path = smart_load_model(repo, subfolder=subfolder, use_safetensors=True, variant="fp16")
+    with open(config_path, encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    parts = {}
+    with safe_open(ckpt_path, framework="pt", device="cpu") as f:
+        keys = list(f.keys())
+        for name in ("model", "conditioner"):  # the VAE is replaced by the turbo one in enable_flashvdm
+            with _no_random_init():
+                m = instantiate_from_config(config[name])
+            pre = name + "."
+            sd = {k[len(pre):]: f.get_tensor(k) for k in keys if k.startswith(pre)}
+            if sd or name == "model":
+                m.load_state_dict(sd, strict=True)
+            del sd
+            _params_to(m, torch.float16)
+            m.eval()
+            parts[name] = m
+    p = cls(vae=None, model=parts["model"], conditioner=parts["conditioner"],
+            scheduler=instantiate_from_config(config["scheduler"]),
+            image_processor=instantiate_from_config(config["image_processor"]),
+            device=None, dtype=None,  # nothing to move: everything is already on the CPU
+            from_pretrained_kwargs=dict(model_path=repo, subfolder=subfolder, use_safetensors=True,
+                                        variant="fp16", dtype=torch.float16, device="cpu"))
+    p.device = torch.device("cpu")
+    return p
 
 
 class _Hunyuan(Generator):
@@ -56,12 +121,21 @@ class _Hunyuan(Generator):
         from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
 
         cuda = torch.device("cuda")
-        p = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(
-            self.repo, subfolder=self.subfolder, use_safetensors=True, variant="fp16",
-            device="cpu", dtype=torch.float32)
-        p.enable_flashvdm(topk_mode="merge")
-        p.to("cpu", torch.float32)
+        from .. import resources
+
+        resources.set_torch_threads()
+        p = _load_lean(Hunyuan3DDiTFlowMatchingPipeline, self.repo, self.subfolder)
+        with _no_random_init():
+            p.enable_flashvdm(topk_mode="merge")  # loads the turbo VAE (fp16, on the CPU)
+        p.dtype = torch.float32  # inputs and latents are made in fp32, as before
         p.device = cuda  # tensors are made on the GPU; modules move there only while they work
+
+        def on_gpu(m):
+            m.to(cuda, torch.float32)
+
+        def off_gpu(m):
+            m.to("cpu")
+            _params_to(m, torch.float16)
 
         def free():
             import gc
@@ -72,26 +146,27 @@ class _Hunyuan(Generator):
         orig_cond, orig_export = p.encode_cond, p._export
 
         def encode_cond(self_, *a, **k):
-            self_.conditioner.to(cuda)
+            on_gpu(self_.conditioner)
             try:
                 return orig_cond(*a, **k)
             finally:
-                self_.conditioner.to("cpu")
+                off_gpu(self_.conditioner)
                 free()
-                self_.model.to(cuda)
+                on_gpu(self_.model)
 
         def export(self_, *a, **k):
-            self_.model.to("cpu")
+            off_gpu(self_.model)
             free()
-            self_.vae.to(cuda)
+            on_gpu(self_.vae)
             try:
                 return orig_export(*a, **k)
             finally:
-                self_.vae.to("cpu")
+                off_gpu(self_.vae)
                 free()
 
         p.encode_cond = types.MethodType(encode_cond, p)
         p._export = types.MethodType(export, p)
+        self._off_gpu = off_gpu
         self.p = p
 
     def settings(self, hints: Hints) -> dict:
@@ -112,7 +187,7 @@ class _Hunyuan(Generator):
             mesh = self.p(image=self._image_arg(views), generator=torch.manual_seed(hints.seed),
                           output_type="trimesh", **self.settings(hints))[0]
         finally:
-            self.p.model.to("cpu")
+            self._off_gpu(self.p.model)
             torch.cuda.empty_cache()
         return apply_frame(mesh, TO_ENGINE)
 

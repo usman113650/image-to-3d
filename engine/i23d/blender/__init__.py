@@ -19,6 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import resources as R
+
 SCRIPTS = Path(__file__).parent
 DEFAULT = r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe"
 TIMEOUT_S = 1800
@@ -51,10 +53,11 @@ def run(script: str, job: dict, work: Path, timeout: int = TIMEOUT_S) -> dict:
     if "python" in Path(exe).name.lower():
         cmd = [exe, path, "--", str(jp)]
     else:
-        cmd = [exe, "-b", "--factory-startup", "--python-exit-code", "1", "--python", path, "--", str(jp)]
+        cmd = [exe, "-b", "--factory-startup", "-t", str(R.threads()), "--python-exit-code", "1", "--python", path,
+               "--", str(jp)]
     t = time.perf_counter()
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **R.popen_kwargs())
     except subprocess.TimeoutExpired:
         raise BlenderError(f"Blender took longer than {timeout} s on {script}") from None
     finally:
