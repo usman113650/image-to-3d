@@ -67,7 +67,8 @@ class Generate(Stage):
         # Keep the model for the next run only if the later stages (Blender, CoACD) still have room; otherwise
         # Windows pages to disk and the PC hangs. The app loads it again in the background when it's needed.
         free = R.free_ram_gb()
-        if free is not None and free < KEEP_MODEL_FREE_GB and cls.needs_gpu:
+        settings = gen.settings(hints)
+        if free is not None and free < KEEP_MODEL_FREE_GB:
             del gen
             G.unload()
             metrics["model_unloaded"] = True
@@ -77,7 +78,7 @@ class Generate(Stage):
             warns.append(Warn("placeholder", "the placeholder generator makes an ellipsoid, not the object",
                               "use model=auto on a machine with the GPU set up"))
         return StageResult(files={"mesh": "raw.glb"},
-                           data={"model": key, "views": [v.name for v in views], "settings": gen.settings(hints)},
+                           data={"model": key, "views": [v.name for v in views], "settings": settings},
                            metrics=metrics, warnings=warns)
 
 
