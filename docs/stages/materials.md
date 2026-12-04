@@ -1,0 +1,68 @@
+# Stage: materials (photos → PBR textures)
+
+**What.** Makes the base colour and the ORM texture (occlusion R, roughness G, metal B) for the quads, on the
+UVs from the uv stage. The shape models give no colour, so the colour comes from the input photos
+(`engine/i23d/stages/materials.py`, `project.py`, `texture.py`, `raster.py`; numpy only, no GPU, no Blender).
+
+**How.**
+1. *Cameras.* The photos carry no camera data, only a view name. Each photo's camera (turn, tilt, distance) is
+   found by matching the mesh's outline to the photo's cut-out. All photos are fitted together first (one
+   tilt and distance for the set), because one outline can't tell a tilt from perspective; then each photo
+   may move away from it where that clearly fits better.
+2. *Projection.* Every texel asks each photo what it sees there, through a depth buffer (hidden texels get
+   nothing). Weight = cos³ of the angle to the camera × distance inside the cut-out (mask edges carry
+   background colour). Highlights that change between photos are turned down.
+3. *Fill.* Texels no photo saw (undersides, deep cavities) take the colour of the nearest seen surface.
+   Empty atlas space takes the nearest chart colour, so filtering doesn't bleed into seams.
+4. *De-light (soft).* The light baked into the photos is modelled as ambient + one direction (order-1
+   spherical harmonics, robust fit, so colour patches count as outliers) times half the bake's AO, and divided
+   out. A texel is never brightened more than ~3×.
+5. *Roughness, metal.* One value each, from `preset` (plastic, painted, metal, wood, ceramic, stone,
+   fabric, rubber, organic) or `roughness`/`metallic`. Default 0.5 / 0.
+
+**Why these choices** (all on the 10 regression objects, scored against their true Poly Haven textures with
+`scripts/materials/run.py`; "albedo err" = mean |ours − truth|, sRGB 0–1, after one exposure gain per object,
+on seen texels where the true colour is flat within 1 % of the size, so the generator's shape error can't
+swap colours):
+
+| Setting | albedo err (mean of 10) | Note |
+|-|-|-|
+| no de-lighting | 0.088 | |
+| **soft, AO 0.5, cap** (default) | **0.067** | every object equal or better than none |
+| soft, no AO | 0.068 | |
+| order-2 light, full AO, no cap | 0.065 | but the watering can blew up (texels ×1000) and the absolute error rose to 0.165 |
+| exposure levelling on | 0.090 | made it worse on these same-exposure renders, so off by default |
+
+Roughness from highlights was tested: how much a texel's brightness changes between the photos did not
+track its true roughness (correlation −0.36 to +0.35, and the glossy vase showed the least change). So no
+roughness is guessed from photos; presets instead.
+
+**Gate.** `colour_err` ≤ 0.05: the projected colour, re-rendered from each photo's fitted camera, against
+the photo (mean absolute difference, sRGB 0–1, averaged over the photos). It checks alignment, blur and
+seams, not the de-lighting (that needs the truth, which only the regression set has).
+
+**Current numbers** (2026-12-04, cloud CPU, method B photos, on the M5 quads):
+
+| asset | camera fit IoU (worst photo) | tilt found (true 28°) | seen % | colour_err | albedo err, none → de-lit | roughness err (default 0.5) |
+|-|-|-|-|-|-|-|
+| apple | 0.96 | 26° | 76 | 0.023 | 0.065 → 0.064 | 0.20 |
+| armchair | 0.94 | 26° | 80 | 0.014 | 0.113 → 0.074 | 0.22 |
+| bucket | 0.92 | 25° | 73 | 0.008 | 0.088 → 0.065 | 0.11 |
+| bust | 0.95 | 22° | 83 | 0.012 | 0.077 → 0.046 | 0.20 |
+| drill | 0.88 | 27° | 82 | 0.017 | 0.083 → 0.076 | 0.05 |
+| hammer | 0.84 | 0° | 90 | 0.007 | 0.068 → 0.043 | 0.27 |
+| school_chair | 0.81 | 26° | 70 | 0.030 | 0.113 → 0.106 | 0.22 |
+| tv | 0.97 | 25° | 81 | 0.009 | 0.071 → 0.052 | 0.12 |
+| vase | 0.96 | 10° | 80 | 0.006 | 0.081 → 0.031 | 0.36 |
+| watering_can | 0.82 | 38° | 50 | 0.028 | 0.122 → 0.110 | 0.27 |
+
+All 10 pass (worst 0.030). Time: 3–38 s per object for the textures plus 15–40 s for the camera fit on the
+cloud CPU. Sheets: `materials/<asset>.jpg` (photo, the exported .glb rendered in Blender 4.5 from 4 turns,
+base colour texture) and `materials/overview.jpg`.
+
+**Limits (say them).** Inputs are renders, not real photos (no noise, one exposure). The tilt is wrong where
+the outline can't show it: the thin hammer (0°) and the round vase (10°), where tilt and perspective look
+alike; the colour still lines up there (colour_err 0.007 and 0.006). About a quarter of each surface is
+never seen by the four photos (half of the watering can) and is filled from its neighbours. Roughness and
+metal are one value for the whole object, so mixed objects (the hammer's metal head on a wooden handle)
+need a hand edit or per-region materials later.

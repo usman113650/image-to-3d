@@ -2,7 +2,7 @@
 
 **What.** Bakes a tangent-space normal map (OpenGL / glTF convention) and ambient occlusion from the cleaned
 high-poly onto the quads' UVs, with Cycles on the GPU (`engine/i23d/blender/bake.py`). Colour, roughness and
-metal come with materials (M6): the generators give shape only.
+metal come from the [materials](materials.md) stage: the generators give shape only.
 
 **How.** The quads are split into triangles once (the diagonal that is valid in UV, else the shorter one); the
 bake and the .glb export use those same triangles and the bake's own vertex normals, so any glTF viewer's

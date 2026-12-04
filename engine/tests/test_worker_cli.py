@@ -30,7 +30,8 @@ def test_cli_run_json(views, home, tmp_path):
     events = [json.loads(line) for line in r.stdout.splitlines()]
     assert events[-1]["type"] == "job_done"
     assert sorted(p.name for p in out.iterdir()) == ["asset.glb", "asset.mtl", "asset.obj", "asset_ao.png",
-                                                     "asset_normal.png", "report.json"]
+                                                     "asset_basecolor.png", "asset_metallic.png",
+                                                     "asset_normal.png", "asset_roughness.png", "report.json"]
 
 
 def test_cli_failure_exit_code(views, home):
