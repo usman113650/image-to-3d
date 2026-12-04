@@ -18,7 +18,7 @@ leaves many slivers. xatlas splits quads across charts, which a quad mesh can't 
 filled 37–60 % of the square.
 
 **Gates.** 0 flipped polygons, 0 overlapping texels, nothing outside 0–1, density at or above the target,
-fill ≥ 0.55 (provisional: the plan asks 0.70, see below).
+fill ≥ 0.55 (the plan asked 0.70; the user changed it to 0.55 on 2026-12-04, because density, not fill, is what the size budget needs).
 
 **Current number** (regression set, method B, 2026-12-04, on the PC): no flips or overlaps on any object;
 stretch 1.006–1.024; every object at or above 512 px/m; fill 0.59–0.74, mean 0.65. Round or curved charts
@@ -26,5 +26,5 @@ pack worst (apple, armchair 0.59). 10–100 s per object, mostly packing.
 
 **Sheets.** `docs/stages/uv/<asset>.jpg`: UV layout, high-poly vs quads + normal map, normal and AO maps (made in the cloud with a CPU bake; the PC's GPU numbers match within 0.1 %). `overview.jpg` has all ten. Rebuild: `engine_table.py --uv-sheet <dir>`.
 
-**Open.** Fill ≥ 0.70 isn't met on 7 of 10. More fill needs straighter charts (more seams) or a better packer.
+**Fill.** 0.70 isn't met on 7 of 10. More fill needs straighter charts (more seams) or a better packer.
 Small objects already get more density than the target, because 512 px is the minimum texture.
