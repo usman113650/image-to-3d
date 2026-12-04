@@ -31,7 +31,19 @@ def views(tmp_path) -> list[Path]:
 
 
 @pytest.fixture
-def home(tmp_path, monkeypatch):
+def blender():
+    """The uv and bake stages run Blender. Tests that run the pipeline past retopo need it: Blender 4.5 on the
+    PC, or a Python with `pip install bpy==4.5.*` named by I23D_BLENDER (the cloud sessions)."""
+    from i23d.blender import find_blender
+
+    exe = find_blender()
+    if exe is None:
+        pytest.skip("Blender not found (set I23D_BLENDER)")
+    return exe
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch, blender):
     monkeypatch.setenv("I23D_HOME", str(tmp_path / "home"))
     return tmp_path / "home"
 

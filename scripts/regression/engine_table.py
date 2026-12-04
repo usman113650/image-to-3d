@@ -14,6 +14,9 @@ meta.json, the way a user would type it. Columns:
   retopo    quads (and the real-size budget), % quads, % irregular vertices, 99th-percentile distance to
             the high-poly (% of the diagonal). --sheet renders every asset's quads with their edges
             (front 3/4 view) into one contact sheet, through Blender.
+  uv        texture size, share of it the charts fill, charts, stretch, flipped + overlapping texels
+  bake      shading difference to the high-poly with the normal map (and without), % grey; bake seconds.
+            --uv-sheet writes one review sheet per asset (UV layout, renders, maps) and an overview.
 
 Ground truth sizes are in Blender axes (Z up, front -Y); glTF/engine axes are Y up, front +Z, so
 engine (x, y, z) = Blender (x, z, y) as extents.
@@ -40,7 +43,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--generator", default="auto")
     ap.add_argument("--method", default="B_few_photos")
-    ap.add_argument("--stop-after", default="retopo")
+    ap.add_argument("--stop-after", default="export")
+    ap.add_argument("--uv-sheet", default=None, help="folder for the M5 review sheets")
     ap.add_argument("--sheet", default=None)
     ap.add_argument("--assets", default=",".join(ASSETS))
     ap.add_argument("--cache", default=None)
@@ -80,6 +84,16 @@ def main() -> int:
                 row.update({"retopo_quads": r["faces"], "retopo_target": r["target_quads"],
                             "retopo_quad_pct": r["quad_pct"], "retopo_irregular_pct": r["irregular_pct"],
                             "retopo_p99_pct": r["dist_p99_pct"], "retopo_dir": dirs["retopo"]})
+            if "uv" in stages:
+                u = stages["uv"]
+                row.update({"uv_res": u["res"], "uv_coverage": u["coverage"], "uv_islands": u["islands"],
+                            "uv_stretch": u["stretch"], "uv_bad": u["flipped"] + u["overlap_px"],
+                            "uv_px_per_m": u["px_per_m"], "uv_dir": dirs["uv"]})
+            if "bake" in stages:
+                b = stages["bake"]
+                row.update({"bake_err": b["shading_err"], "bake_err_nomap": b["shading_err_nomap"],
+                            "bake_s": round(sum(v for k, v in b.items() if k.startswith("bake_")), 1),
+                            "bake_device": b.get("device"), "bake_dir": dirs["bake"]})
             rows.append(row)
             print(json.dumps(row), flush=True)
 
@@ -99,8 +113,24 @@ def main() -> int:
     p99 = [r["retopo_p99_pct"] for r in rows if "retopo_p99_pct" in r]
     if p99:
         print(f"| **mean retopo p99** | | | | | | | | {sum(p99) / len(p99):.2f} |")
+    if any("uv_res" in r for r in rows):
+        print("\n| asset | texture px | px/m | fill | charts | stretch | flipped + overlap | shading err % (no map) | "
+              "bake s |\n|-|-|-|-|-|-|-|-|-|")
+        for r in rows:
+            if "uv_res" in r:
+                print(f"| {r['asset']} | {r['uv_res']} | {r['uv_px_per_m']:.0f} | {r['uv_coverage']:.2f} | "
+                      f"{r['uv_islands']} | {r['uv_stretch']:.3f} | {r['uv_bad']} | "
+                      f"{r.get('bake_err', '')} ({r.get('bake_err_nomap', '')}) | {r.get('bake_s', '')} |")
+        cov = [r["uv_coverage"] for r in rows if "uv_coverage" in r]
+        be = [r["bake_err"] for r in rows if "bake_err" in r]
+        print(f"| **mean** | | | {sum(cov) / len(cov):.3f} | | | | {sum(be) / max(len(be), 1):.2f} | |")
     if a.sheet:
         sheet(rows, Path(a.sheet))
+    if a.uv_sheet:
+        sys.path.insert(0, str(REPO / "scripts" / "uv"))
+        from sheet import review_sheets
+
+        review_sheets(rows, Path(a.uv_sheet))
     if a.json:
         Path(a.json).write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
     return 0 if all(r["ok"] for r in rows) else 1
