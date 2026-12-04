@@ -1,0 +1,121 @@
+"""bake: carry the high-poly's surface detail onto the quad mesh as texture maps, with Cycles in Blender.
+
+Maps: tangent-space normal (OpenGL / glTF convention) and ambient occlusion. Colour, roughness and metal come
+with the materials stage (M6). The quads are split into triangles here, once, so the normal map is baked on
+exactly the triangles that are exported (a different split would bend the shading).
+
+Check: the high-poly, the low-poly, and the low-poly with the normal map are rendered from the same cameras
+under the same light. `shading_err` is the mean grey-level difference between the low-poly-with-map and the
+high-poly renders (% of full white), `shading_err_nomap` the same without the map; the map must close part
+of that gap.
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+import numpy as np
+import trimesh
+
+from .. import blender as BL
+from .. import uvq
+from ..stage import Params, Stage, StageError, StageResult, Warn
+
+VIEWS = [[35, 20], [215, 20], [125, 60]]
+
+
+class BakeParams(Params):
+    maps: tuple[Literal["normal", "ao"], ...] = ("normal", "ao")
+    ao_samples: int = 64
+    normal_samples: int = 4  # anti-aliasing of the normal bake
+    extrusion_k: float = 2.0  # rays start this many times the 99th-percentile low/high distance outside
+    device: Literal["auto", "cpu"] = "auto"
+    view_res: int = 384
+
+
+def _grey(path):
+    from PIL import Image
+
+    a = np.asarray(Image.open(path).convert("RGBA"), np.float32) / 255
+    return a[..., :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32), a[..., 3] > 0.5
+
+
+class Bake(Stage):
+    id = "bake"
+    title = "Bake maps"
+    version = 1
+    Params = BakeParams
+    needs = ("retopo", "uv")
+    # The map must not make the shading worse (on a low-poly that already matches, it can't make it better),
+    # and what is left of the difference must be small.
+    gates = {"map_ok": ("==", 1), "shading_err": ("<=", 3.0)}
+
+    def run(self, ctx, p: BakeParams) -> StageResult:
+        if BL.find_blender() is None:
+            raise StageError("Blender isn't installed", "install Blender 4.5 LTS, or set I23D_BLENDER to its exe")
+        rt, uvs = ctx.input("retopo"), ctx.input("uv")
+        V, F, uv = BL.load_mesh(uvs.path("uvmesh"))
+        tv, tc, _ = uvq.split(F, uv, V)
+        np.savez(ctx.dir / "low.npz", verts=V, sizes=np.full(len(tv), 3, np.int32),
+                 corners=tv.ravel().astype(np.int32), uv=uv[tc.ravel()])
+        np.save(ctx.dir / "tri_uv_corners.npy", tc)
+        hp = trimesh.load(str(rt.path("highpoly")), force="mesh", process=False)
+        np.savez(ctx.dir / "high.npz", verts=np.asarray(hp.vertices, np.float32),
+                 sizes=np.full(len(hp.faces), 3, np.int32), corners=np.asarray(hp.faces, np.int32).ravel())
+        diag = float(np.linalg.norm(hp.bounds[1] - hp.bounds[0]))
+        p99 = rt.result.metrics.get("dist_p99_pct", 0.5) / 100 * diag
+        extrusion = max(p.extrusion_k * p99, 0.002 * diag)
+        res, margin = int(uvs.data["res"]), int(uvs.data["margin_px"])
+        ctx.progress(0.1, f"baking {', '.join(p.maps)} at {res} px (Blender, Cycles)")
+        try:
+            r = BL.run("bake.py", {"low": str(ctx.dir / "low.npz"), "high": str(ctx.dir / "high.npz"),
+                                   "res": res, "margin": max(4, 2 * margin), "extrusion": extrusion,
+                                   "max_ray": 2 * extrusion, "maps": list(p.maps), "out_dir": str(ctx.dir),
+                                   "samples": {"normal": p.normal_samples, "ao": p.ao_samples},
+                                   "device": p.device, "views": VIEWS, "view_res": p.view_res},
+                       ctx.dir / "blender")
+        except BL.BlenderError as e:
+            raise StageError(str(e), "see blender/bake_log.txt in the stage folder") from None
+        (ctx.dir / "high.npz").unlink()  # a copy of the retopo stage's high-poly; no need to keep it
+        ctx.progress(0.9, "comparing renders")
+        errs, errs0 = [], []
+        for i in range(len(VIEWS)):
+            gh, mh = _grey(ctx.dir / f"render_{i}_high.png")
+            gl, ml = _grey(ctx.dir / f"render_{i}_low.png")
+            gm, _ = _grey(ctx.dir / f"render_{i}_lowmap.png")
+            m = mh & ml
+            errs.append(float(np.abs(gm - gh)[m].mean()))
+            errs0.append(float(np.abs(gl - gh)[m].mean()))
+        err, err0 = 100 * float(np.mean(errs)), 100 * float(np.mean(errs0))
+        _preview(ctx.dir, len(VIEWS))
+        metrics = {"res": res, "shading_err": round(err, 2), "shading_err_nomap": round(err0, 2),
+                   "gap_closed_pct": round(100 * (1 - err / max(err0, 1e-9)), 1), "map_ok": int(err <= err0 + 0.25),
+                   "extrusion_mm": round(1000 * extrusion, 2), "device": r.get("device"),
+                   **{k: v for k, v in r.items() if k.endswith("_s")}}
+        warns = []
+        if not str(r.get("device", "")).startswith(("CUDA", "OPTIX")):
+            warns.append(Warn("cpu_bake", f"baked on the CPU ({r.get('device')}), which is slow",
+                              "check that Blender sees the GPU (Preferences > System > Cycles)"))
+        files = {m: f"{m}.png" for m in p.maps}
+        files["low_tris"] = "low.npz"
+        return StageResult(files=files, data={"extrusion_m": extrusion, "blender": r}, metrics=metrics,
+                           warnings=warns, preview="bake_preview.png")
+
+
+def _preview(d, n_views):
+    """One sheet: per view, high-poly | low-poly | low-poly + normal map; then the maps."""
+    from PIL import Image, ImageDraw
+
+    t = 320
+    sheet = Image.new("RGB", (3 * t, (n_views + 1) * t), "white")
+    for i in range(n_views):
+        for j, tag in enumerate(("high", "low", "lowmap")):
+            im = Image.open(d / f"render_{i}_{tag}.png").convert("RGBA").resize((t, t))
+            bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
+            sheet.paste(Image.alpha_composite(bg, im).convert("RGB"), (j * t, i * t))
+    for j, m in enumerate(("normal", "ao")):
+        if (d / f"{m}.png").exists():
+            sheet.paste(Image.open(d / f"{m}.png").convert("RGB").resize((t, t)), (j * t, n_views * t))
+    dr = ImageDraw.Draw(sheet)
+    for j, s in enumerate(("high-poly", "quads", "quads + normal map")):
+        dr.text((j * t + 6, 4), s, fill="black")
+    sheet.save(d / "bake_preview.png", optimize=True)

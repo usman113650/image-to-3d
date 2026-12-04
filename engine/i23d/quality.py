@@ -252,3 +252,26 @@ def score(quads: str | Path | tuple[np.ndarray, list[list[int]]], reference: str
     out["gates"] = passes(out)
     return out
 
+
+
+def tidy(verts: np.ndarray, faces: list[list[int]]) -> tuple[np.ndarray, list[list[int]], dict]:
+    """Drop polygons a remesher can leave that no UV or bake tool accepts: a repeated corner, or the same
+    corners as an earlier polygon (a doubled face). Then drop unused vertices. Returns the counts dropped."""
+    seen, keep, rep, dup = set(), [], 0, 0
+    for p in faces:
+        # a repeated corner next to itself is a collapsed edge: drop the repeat; otherwise the polygon is bad
+        q = [v for i, v in enumerate(p) if v != p[i - 1]]
+        if len(q) < 3 or len(set(q)) != len(q):
+            rep += 1
+            continue
+        k = frozenset(q)
+        if k in seen:
+            dup += 1
+            continue
+        seen.add(k)
+        keep.append(q)
+    used = np.unique(np.concatenate([np.asarray(p) for p in keep]))
+    remap = np.full(len(verts), -1, np.int64)
+    remap[used] = np.arange(len(used))
+    return (np.asarray(verts)[used], [remap[p].tolist() for p in keep],
+            {"dropped_degenerate": rep, "dropped_duplicate": dup, "dropped_verts": int(len(verts) - len(used))})

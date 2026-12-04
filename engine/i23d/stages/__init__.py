@@ -6,5 +6,7 @@ from .ingest import Ingest
 from .prepare import Prepare
 from .retopo import Retopo
 from .scale import Scale
+from .uv import UV
+from .bake import Bake
 
-STAGES = [Ingest, Prepare, Generate, Scale, Retopo, Export]
+STAGES = [Ingest, Prepare, Generate, Scale, Retopo, UV, Bake, Export]
