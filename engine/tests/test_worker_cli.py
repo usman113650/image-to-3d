@@ -41,3 +41,14 @@ def test_cli_failure_exit_code(views, home):
     r = subprocess.run([sys.executable, "-m", "i23d.cli", "run", str(views[0]), "--size", "tall",
                         "--generator", "placeholder", "--in-process"], capture_output=True, text=True, timeout=60)
     assert r.returncode == 1 and "fix:" in r.stderr
+
+
+def test_preload_then_job_skips_the_load(views, home):
+    job = Job(images=views, size="50 cm wide", params={"generate": {"model": "placeholder"}}, stop_after="generate")
+    with Worker() as w:
+        w.preload("placeholder")
+        w.preload("no-such-model")  # a failed preload must not stop the worker
+        ev = list(w.run(job))
+    assert ev[-1]["type"] == "job_done"
+    gen = [e for e in ev if e["type"] == "stage_done" and e["stage"] == "generate"][0]
+    assert gen["metrics"]["load_s"] == 0.0 and all(e["job"] != "preload" for e in ev)
