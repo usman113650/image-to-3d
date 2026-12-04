@@ -14,6 +14,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,7 @@ import numpy as np
 SCRIPTS = Path(__file__).parent
 DEFAULT = r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe"
 TIMEOUT_S = 1800
+CALLS: list[tuple[str, float]] = []  # (script, wall seconds) of each call; the pipeline reads and clears it per stage
 
 
 class BlenderError(Exception):
@@ -50,10 +52,13 @@ def run(script: str, job: dict, work: Path, timeout: int = TIMEOUT_S) -> dict:
         cmd = [exe, path, "--", str(jp)]
     else:
         cmd = [exe, "-b", "--factory-startup", "--python-exit-code", "1", "--python", path, "--", str(jp)]
+    t = time.perf_counter()
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         raise BlenderError(f"Blender took longer than {timeout} s on {script}") from None
+    finally:
+        CALLS.append((Path(script).stem, round(time.perf_counter() - t, 2)))
     log = work / f"{Path(script).stem}_log.txt"
     log.write_text(p.stdout + p.stderr, encoding="utf-8", errors="replace")
     res = Path(job["result"])

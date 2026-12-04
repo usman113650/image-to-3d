@@ -19,6 +19,7 @@ from typing import Callable
 
 from pydantic import ValidationError
 
+from . import blender as BL
 from .cache import Cache, stage_key
 from .job import Job
 from .stage import Cancelled, Context, Output, Stage, StageError
@@ -80,6 +81,7 @@ class Pipeline:
             emit({"type": "stage_start", "stage": stage.id, "index": i, "total": len(todo)})
             t0 = time.perf_counter()
             tmp = None
+            BL.CALLS.clear()
             try:
                 params = resolve_params(stage, job)
                 key = stage_key(stage.id, stage.version, params.model_dump(mode="json"),
@@ -109,9 +111,10 @@ class Pipeline:
             done[stage.id] = Output(stage.id, d, result, key)
             seconds = round(time.perf_counter() - t0, 2)
             warnings = [w.__dict__ for w in result.warnings]
+            blender = [list(c) for c in BL.CALLS]  # Blender processes this stage started: [script, seconds]
             report[stage.id] = {"version": stage.version, "key": key[:24], "cached": cached, "seconds": seconds,
-                                "metrics": result.metrics, "warnings": warnings, "dir": str(d)}
-            emit({"type": "stage_done", "stage": stage.id, "cached": cached, "seconds": seconds,
+                                "blender": blender, "metrics": result.metrics, "warnings": warnings, "dir": str(d)}
+            emit({"type": "stage_done", "stage": stage.id, "cached": cached, "seconds": seconds, "blender": blender,
                   "metrics": result.metrics, "warnings": warnings, "dir": str(d)})
             failed = stage.check_gates(result.metrics)
             if failed:
