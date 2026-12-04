@@ -19,6 +19,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 REG = REPO / "datasets" / "regression"
+GENERATOR = "auto"
 sys.path.insert(0, str(REPO / "engine"))
 sys.path.insert(0, str(REPO / "scripts" / "regression"))
 
@@ -85,7 +86,8 @@ def run(assets: list[str], method: str, cold: bool, tag: str) -> list[dict]:
         meta = json.loads((REG / asset / "meta.json").read_text(encoding="utf-8"))
         images = [REG / asset / p for p in meta["inputs"][method]]
         job = Job(images=images, size=meta["size_hint"],
-                  params={"retopo": {"kind": "organic" if asset in ORGANIC else "hard-surface"}},
+                  params={"retopo": {"kind": "organic" if asset in ORGANIC else "hard-surface"},
+                          "generate": {"model": GENERATOR}},
                   formats=["glb", "fbx", "obj"], name=f"m9_{tag}_{asset}", cache=cache)
         if cold:
             w.close()
@@ -139,7 +141,10 @@ def main() -> int:
     ap.add_argument("--breakdown", action="store_true")
     ap.add_argument("--tag", default=None)
     ap.add_argument("--json", default=None)
+    ap.add_argument("--generator", default="auto")
     a = ap.parse_args()
+    global GENERATOR
+    GENERATOR = a.generator
     out: dict = {}
     if a.breakdown:
         out["breakdown"] = breakdown()
