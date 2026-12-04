@@ -32,7 +32,7 @@ mobile / pc / hero; organic or hard-surface), runs AutoRemesher, and measures th
 size budget is a starting point: while the 99th-percentile distance to the high-poly is above 0.75 % of the
 diagonal, the budget is raised 1.6x (up to 3 times, within the cap), because thin or detailed objects can't
 keep their shape at their size budget. Export keeps the quads in `.obj` and triangulates `.glb`.
-Gates: ≥ 98 % quads and p99 ≤ 1.5 %. Settings: `--set retopo.kind=organic`, `retopo.platform=hero`,
+Gates (the M4 gate): ≥ 98 % quads, ≤ 10 % irregular vertices, p99 ≤ 0.75 %. Settings: `--set retopo.kind=organic`, `retopo.platform=hero`,
 `retopo.target_quads=N` (kept as given, no raise).
 
 **Current number** (regression set, method B, 2026-12-01, `engine_table.py`): all 10 pass; mean p99 distance
@@ -41,9 +41,7 @@ Gates: ≥ 98 % quads and p99 ≤ 1.5 %. Settings: `--set retopo.kind=organic`, 
 3,789 (raised once), bucket 3,638, school chair 4,266, bust 5,857, TV 6,256, armchair 8,039. 16–40 s per
 object. Sheet: `docs/stages/retopo/engine_sheet.jpg`.
 
-**Gate in the plan.** The plan's M4 gate (≥ 98 % quads, ≤ 10 % irregular, Hausdorff ≤ 0.5 %) was met on 2 of 10 objects by
-AutoRemesher and 0 by the others; the worst-point (Hausdorff) limit fails them all, because one stray
-point on a crease decides it. Proposed instead: p99 ≤ 0.75 %, which the engine now meets on all 10.
+**Gate.** The plan's first M4 gate asked for Hausdorff ≤ 0.5 %, which one stray point on a crease can break; no remesher met it on most objects. With the user's OK (2026-12-04) it is now p99 ≤ 0.75 % (the worst 1 % of points left out), which all 10 objects meet. The user checked the quads in Blender and approved them for now (2026-12-04).
 
 **Limits (unverified).** One run per tool with its default settings; tuning (sharp angles, adaptivity) may
 change the order. The comparison used MeshSmith's "pc" budget (shape-relative); the engine

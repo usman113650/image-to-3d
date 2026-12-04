@@ -30,7 +30,7 @@ class Retopo(Stage):
     version = 2
     Params = RetopoParams
     needs = ("scale",)
-    gates = {"quad_pct": (">=", 98.0), "dist_p99_pct": ("<=", 1.5)}
+    gates = {"quad_pct": (">=", 98.0), "irregular_pct": ("<=", 10.0), "dist_p99_pct": ("<=", 0.75)}  # M4 gate
 
     def run(self, ctx, p: RetopoParams) -> StageResult:
         exe = find_autoremesher()

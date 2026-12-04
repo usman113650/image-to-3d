@@ -11,7 +11,7 @@ where things stand and where they live.
 | M1 regression set | Done (PR 2). 10 CC0 objects in `datasets/regression/` with GT meshes and inputs A–D. Never delete or re-render. |
 | M2 generator bake-off | Done (PRs 3, 4). 80/80 runs scored. Default: Hunyuan3D-2mv + 2–4 photos; one-image fallback Hunyuan3D-2mini. See `docs/stages/generate.md`. |
 | M3 engine skeleton | Done (PR 5). `engine/i23d/`: stage contract, cache, worker, `i23d run` CLI, stages ingest → prepare → generate → scale → export. See `docs/engine.md`. Gate passed on the PC on 2026-11-30: `i23d run` with hy-mv exported the vase to `.glb`, and all 20 regression runs (B and A) were ok. Renders and tables are in `D:\i23d_out\m3\`; the meshes are in `D:\i23d_out\runs\regression_<asset>_<method>\asset.glb`. |
-| M4 retopo | Step 1 (remesher comparison) done on the PC 2026-12-01, `scripts/retopo/`, results in `docs/stages/retopo.md`. The user picked AutoRemesher; step 2 put it in the engine as the `retopo` stage (real-size budget, raised until p99 ≤ 0.75 %). All 10 regression assets pass, mean p99 0.33 %. Next: the user's look in Blender, then M5 (UV + bake). |
+| M4 retopo | Step 1 (remesher comparison) done on the PC 2026-12-01, `scripts/retopo/`, results in `docs/stages/retopo.md`. The user picked AutoRemesher; step 2 put it in the engine as the `retopo` stage (real-size budget, raised until p99 ≤ 0.75 %). All 10 regression assets pass, mean p99 0.33 %. The user checked the quads in Blender ("looks good for now") and changed the gate to p99 ≤ 0.75 % on 2026-12-04. Next: M5 (UV + bake). |
 
 ## M2: what is ready and what is next
 

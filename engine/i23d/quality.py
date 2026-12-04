@@ -223,7 +223,7 @@ def shape(low: trimesh.Trimesh, ref: trimesh.Trimesh, ref_surface: Surface | Non
 
 # ---------------------------------------------------------------- all together
 
-GATES = {"quad_pct": (">=", 98.0), "irregular_pct": ("<=", 10.0), "hausdorff_pct": ("<=", 0.5)}
+GATES = {"quad_pct": (">=", 98.0), "irregular_pct": ("<=", 10.0), "dist_p99_pct": ("<=", 0.75)}  # M4 gate (docs/PLAN.md)
 
 
 def passes(metrics: dict) -> dict:
