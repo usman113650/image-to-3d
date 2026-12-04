@@ -13,4 +13,7 @@ of a spread-out subset with each face pushed out until every point is inside (`s
 (gate ≥ 98 %). `excess_pct`: how much bigger the pieces are than the object (reported, no gate; for an open
 mesh it is measured against the object's convex hull, so it can be negative). `max_hull_verts` ≤ 255.
 
-**Current number** (2026-12-04, PC): RESULT
+**Current number** (2026-12-04, PC): all 10 cover 100 % of the surface; 2 (hammer) to 8 pieces. Excess
+6 % (apple) to 45 % (armchair) on solid objects; 126–336 % on the bucket, school chair and watering can,
+whose openings and gaps (inside of the handle, between chair legs) are filled by 8 pieces. More pieces
+(`collision.max_hulls`, or platform hero) wrap those tighter.
