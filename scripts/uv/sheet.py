@@ -53,6 +53,13 @@ def one(asset: str, uv_dir: Path, bake_dir: Path, uvm: dict, bm: dict) -> Image.
     return im
 
 
+def _metrics(d: Path) -> dict:
+    """Metrics from a stage's result.json: the cache wraps the result ({"stage", "key", "result"}),
+    scripts/uv/run_stages.py writes it bare."""
+    j = json.loads((d / "result.json").read_text(encoding="utf-8"))
+    return j.get("result", j)["metrics"]
+
+
 def review_sheets(rows: list[dict], out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     thumbs = []
@@ -60,8 +67,7 @@ def review_sheets(rows: list[dict], out: Path) -> None:
         if "uv_dir" not in r or "bake_dir" not in r:
             continue
         ud, bd = Path(r["uv_dir"]), Path(r["bake_dir"])
-        uvm = json.loads((ud / "result.json").read_text())["metrics"]
-        bm = json.loads((bd / "result.json").read_text())["metrics"]
+        uvm, bm = _metrics(ud), _metrics(bd)
         im = one(r["asset"], ud, bd, uvm, bm)
         im.save(out / f"{r['asset']}.jpg", quality=90)
         thumbs.append(im.resize((im.width // 2, im.height // 2)))

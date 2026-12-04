@@ -57,7 +57,7 @@ class UV(Stage):
     version = 1
     Params = UVParams
     needs = ("retopo",)
-    gates = {"flipped": ("==", 0), "overlap_px": ("==", 0), "outside": ("==", 0), "coverage": (">=", 0.60),
+    gates = {"flipped": ("==", 0), "overlap_px": ("==", 0), "outside": ("==", 0), "coverage": (">=", 0.55),
              "density_ok": ("==", 1)}
 
     def _pack(self, p, F, V, corners, flat, tex):

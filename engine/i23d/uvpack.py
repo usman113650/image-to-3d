@@ -19,6 +19,10 @@ from PIL import Image, ImageDraw
 from scipy.signal import fftconvolve
 
 
+def _cross2(a, b) -> float:
+    return float(a[0] * b[1] - a[1] * b[0])
+
+
 def _hull(p: np.ndarray) -> np.ndarray:
     p = np.unique(p.round(9), axis=0)
     if len(p) < 3:
@@ -28,7 +32,7 @@ def _hull(p: np.ndarray) -> np.ndarray:
     def half(pts):
         h = []
         for q in pts:
-            while len(h) >= 2 and np.cross(h[-1] - h[-2], q - h[-2]) <= 0:
+            while len(h) >= 2 and _cross2(h[-1] - h[-2], q - h[-2]) <= 0:
                 h.pop()
             h.append(q)
         return h
