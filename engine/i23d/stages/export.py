@@ -220,7 +220,7 @@ class Export(Stage):
                 levels.append((r["k"], Piece.from_npz(f"{b}_LOD{r['k']}", lods.path(f"lod{r['k']}"))))
         dropped = {k: pc.drop_degenerate() for k, pc in levels}
         if any(dropped.values()):
-            warns.append(Warn("degenerate", "dropped collapsed triangles (no area): " + ", ".join(
+            warns.append(Warn("degenerate", "dropped collapsed or folded-over triangles (they cover no surface): " + ", ".join(
                 f"LOD{k}: {n}" for k, n in dropped.items() if n), "nothing to do; they cover no surface"))
         metrics["degenerate_dropped"] = int(sum(dropped.values()))
         quads.normals = lod0.normals  # same vertices; zero normals fixed above
