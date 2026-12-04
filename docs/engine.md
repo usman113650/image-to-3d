@@ -35,7 +35,7 @@ prints one number per stage.
 
 Stages: [ingest](stages/ingest.md) → [prepare](stages/prepare.md) → [generate](stages/generate.md) →
 [scale](stages/scale.md) → [retopo](stages/retopo.md) → [uv](stages/uv.md) → [bake](stages/bake.md) →
-[export](stages/export.md). Materials and LODs go between bake and export from M6 on.
+[materials](stages/materials.md) → [export](stages/export.md). LODs and collision come before export in M7.
 
 **Blender.** uv and bake run Blender 4.5 headless, one process per call (`i23d/blender/`). It is found at
 `I23D_BLENDER`, else the default install, else PATH. `I23D_BLENDER` may name a Python with `bpy==4.5.*`
