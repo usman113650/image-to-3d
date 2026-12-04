@@ -24,6 +24,7 @@ i23d run photos\ --size "90 cm tall"   # folder or files; front/right/back/left 
 i23d run hero.png --size "60 cm wide" --format glb,obj --set generate.seed=1
 i23d run bust\ --size "50 cm tall" --set retopo.kind=organic --set retopo.platform=hero
 i23d stages | i23d generators
+i23d app                               # the app: local server + web UI (docs/app.md)
 ```
 Outputs: `<I23D_HOME>/runs/<name>/asset.glb` and `report.json`, which holds every stage's metrics and
 warnings. The cache is in `<I23D_HOME>/cache`. `I23D_HOME` defaults to `D:\i23d_out` on the PC.

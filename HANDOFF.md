@@ -13,6 +13,8 @@ where things stand and where they live.
 | M3 engine skeleton | Done (PR 5). `engine/i23d/`: stage contract, cache, worker, `i23d run` CLI, stages ingest → prepare → generate → scale → export. See `docs/engine.md`. Gate passed on the PC on 2026-11-30: `i23d run` with hy-mv exported the vase to `.glb`, and all 20 regression runs (B and A) were ok. Renders and tables are in `D:\i23d_out\m3\`; the meshes are in `D:\i23d_out\runs\regression_<asset>_<method>\asset.glb`. |
 | M4 retopo | Step 1 (remesher comparison) done on the PC 2026-12-01, `scripts/retopo/`, results in `docs/stages/retopo.md`. The user picked AutoRemesher; step 2 put it in the engine as the `retopo` stage (real-size budget, raised until p99 ≤ 0.75 %). All 10 regression assets pass, mean p99 0.33 %. The user checked the quads in Blender ("looks good for now") and changed the gate to p99 ≤ 0.75 % on 2026-12-04. Next: M5 (UV + bake). |
 | M5 UV + bake | Built 2026-12-04 (branch claude/project-thread-yzt1bk): `uv` stage (own chart cutting on Blender ABF, own packer, texture size from px/m) and `bake` stage (Cycles normal + AO on the GPU, render check). All 10 pass on the PC: 0 flips/overlaps, stretch ≤ 1.024, fill 0.59–0.74 (mean 0.65), shading error 1.15 % mean (2.0 % without the map). The user set the fill gate to 0.55 on 2026-12-04 (was 0.70). Waits on merging PR 8. See `docs/stages/uv.md`, `docs/stages/bake.md`. |
+| M6–M7 | Done (PRs 9, 10): materials, then export with LODs, collision and the glTF validator. See `docs/stages/`. |
+| M8 app UI | Part 1 built 2026-12-04 (branch claude/project-thread-t1s42f): `i23d app` = local server (`engine/i23d/server.py`) + React/three.js UI (`ui/`), the whole guided flow. See `docs/app.md`. |
 
 ## M2: what is ready and what is next
 
