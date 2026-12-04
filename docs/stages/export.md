@@ -1,7 +1,30 @@
 # Stage: export
 
-**What.** Writes the asset as `.glb` (base colour, normal and ORM textures in one PBR material) and `.obj`
-(+ `.mtl` with `map_Kd`, `map_Pr`, `map_Pm`, `map_Bump` and the PNGs next to it). `.fbx` (through Blender),
-LODs, collision and glTF validation come in M7.
+**What.** Writes the asset as generic files, in each format asked for (`--format glb,fbx,obj`):
+`asset.<fmt>` (LOD0 with its PBR material), `asset_LOD1..3.<fmt>` ([lods](lods.md)), `asset_collision.<fmt>`
+(convex pieces named `UCX_asset_NN`, [collision](collision.md)), and the textures as PNGs: basecolor, normal
+(OpenGL, +Y up), orm (occlusion R, roughness G, metal B), and roughness, metallic, ao on their own.
 
-**Current number.** None yet. The M3 gate is a raw generated mesh exported to `.glb` from the CLI.
+* `.glb`: our own writer (`engine/i23d/gltf.py`), the baked triangles with the bake's normals and MikkTSpace
+  tangents from Blender (so every viewer reads the normal map as baked), textures embedded.
+* `.fbx`: written by Blender (`blender/fbx.py`), same triangles, normals as custom normals, textures embedded,
+  -Z forward / Y up with unit scaling.
+* `.obj` + `.mtl`: LOD0 as the editable quads, with normals; LODs as triangles; `map_Kd/Pr/Pm/Bump`.
+
+Collapsed or folded-over triangles (a pair on the same three corners, seen on the drill) are dropped before
+writing: they cover no surface, give zero normals, and importers delete them.
+
+**Check.** Every `.glb` through the Khronos glTF Validator (vendored, needs Node.js): gate 0 errors. Every
+file imported back into Blender with its default importer and compared with what was written: bounding box
+(≤ 0.1 % of the diagonal), polygon count, corner normals (1st percentile dot ≥ 0.98), winding, UV area,
+and a texture with the right colour space on Base Color, Roughness, Metallic and Normal. Gate: all files
+pass. The review sheet renders the re-imported files: LOD0 per format, the LODs with edges, the collision.
+
+**Current number** (2026-12-04, PC, Blender 4.5.10, 10 objects × 15 files): 0 validator errors and 0
+warnings, all 150 files re-import, worst bounding-box offset 0.0 %, normal dot 1.0. Export takes about 10 s
+per object.
+
+**Limits.** Blender's OBJ importer reads the normal, roughness and metal maps as colour (an `.mtl` can't say
+otherwise), so a `.obj` looks wrong in Blender until those nodes are set to Non-Color: a warning, not a
+failure. Only Blender was tested as the importer; Unity, Unreal and Godot are not checked yet. LODs are
+separate files; engines that want one file with LOD groups need a combined export (not built).
