@@ -1,7 +1,7 @@
 """M9 speed profile: where the time goes, per stage, on this machine.
 
-  python scripts/speed/profile.py [--assets a,b] [--method B_few_photos] [--cold] [--json out.json]
-  python scripts/speed/profile.py --breakdown          # model load steps and Blender start-up only
+  python scripts/speed/time_runs.py [--assets a,b] [--method B_few_photos] [--cold] [--json out.json]
+  python scripts/speed/time_runs.py --breakdown          # model load steps and Blender start-up only
 
 Every run uses a fresh cache folder, so nothing is reused. --cold starts a new worker for every asset, the way
 the first run after opening the app does (the model loads each time); without it one worker runs them all and
