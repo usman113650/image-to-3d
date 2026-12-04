@@ -34,5 +34,9 @@ warnings. The cache is in `<I23D_HOME>/cache`. `I23D_HOME` defaults to `D:\i23d_
 prints one number per stage.
 
 Stages: [ingest](stages/ingest.md) → [prepare](stages/prepare.md) → [generate](stages/generate.md) →
-[scale](stages/scale.md) → [retopo](stages/retopo.md) → [export](stages/export.md). UV, bake, materials and
-LODs go between retopo and export from M5 on.
+[scale](stages/scale.md) → [retopo](stages/retopo.md) → [uv](stages/uv.md) → [bake](stages/bake.md) →
+[export](stages/export.md). Materials and LODs go between bake and export from M6 on.
+
+**Blender.** uv and bake run Blender 4.5 headless, one process per call (`i23d/blender/`). It is found at
+`I23D_BLENDER`, else the default install, else PATH. `I23D_BLENDER` may name a Python with `bpy==4.5.*`
+installed, which is how cloud sessions and tests run without a Blender install.
