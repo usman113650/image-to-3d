@@ -2,6 +2,7 @@
 //
 //   node ui/scripts/screens.cjs <images folder> --size "40 cm tall" [--url http://127.0.0.1:8723]
 //        [--out ui/screens] [--generator placeholder] [--name vase] [--kind organic] [--preset ceramic]
+//        [--type png|jpeg] [--gl gpu|swiftshader]   (default: the GPU on Windows, software elsewhere)
 //
 // Needs the app running (`i23d app --no-browser`) and Playwright (`npm i -g playwright`, or the cloud image's).
 // It makes a new project through the UI, so it also tests upload, settings, the live run and saving.
@@ -23,16 +24,20 @@ function args() {
   const o = args();
   fs.mkdirSync(o.out, { recursive: true });
   const files = fs.readdirSync(o.images).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort().map((f) => path.join(o.images, f));
-  const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  const gl = o.gl ?? (process.platform === "win32" ? "gpu" : "swiftshader");
+  const browser = await chromium.launch({
+    args: gl === "gpu" ? ["--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  });
+  const type = o.type === "jpeg" ? "jpeg" : "png";
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(o.scale ?? 1) });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   let n = 0;
   const shot = async (name) => {
-    const f = path.join(o.out, `${String(++n).padStart(2, "0")}_${name}.png`);
+    const f = path.join(o.out, `${String(++n).padStart(2, "0")}_${name}.${type === "jpeg" ? "jpg" : "png"}`);
     await page.waitForTimeout(400);
-    await page.screenshot({ path: f });
+    await page.screenshot({ path: f, type, ...(type === "jpeg" ? { quality: 88 } : {}) });
     console.log("saved", f);
   };
 
@@ -94,7 +99,7 @@ function args() {
   await page.locator(".recent-card").first().waitFor();
   await shot("home_with_project");
 
-  if (errors.length) console.log("browser errors:\n" + errors.join("\n"));
+  console.log(errors.length ? "browser errors:\n" + errors.join("\n") : "no browser errors");
   await browser.close();
 })().catch((e) => {
   console.error(e);
