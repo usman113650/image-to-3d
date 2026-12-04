@@ -1,0 +1,23 @@
+{
+ "breakdown": {
+  "tencent/Hunyuan3D-2mv": {
+   "wall_s": 76.6,
+   "error": "2026-12-04 18:00:57,744 - hy3dgen.shapgen - INFO - Try to load model from local path: C:\\i23d\\models\\tencent/Hunyuan3D-2mv\\hunyuan3d-dit-v2-mv-turbo\n2026-12-04 18:00:57,878 - hy3dgen.shapgen - INFO - Loading model from C:\\i23d\\models\\tencent/Hunyuan3D-2mv\\hunyuan3d-dit-v2-mv-turbo\\model.fp16.safetensors\n"
+  },
+  "tencent/Hunyuan3D-2mini": {
+   "wall_s": 58.8,
+   "import_torch": 4.11,
+   "cuda_init": 0.21,
+   "import_hy3dgen": 10.74,
+   "from_pretrained": 36.51,
+   "flashvdm": 3.39,
+   "to_fp32": 0.48,
+   "dit_to_gpu": 1.26
+  },
+  "blender_empty_start_s": [
+   1.32,
+   0.69,
+   0.65
+  ]
+ }
+}
