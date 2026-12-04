@@ -231,6 +231,16 @@ class Engine:
         self._worker.kill()  # model inference can't be interrupted; the next run starts a fresh worker
         return "stopped"
 
+    def live_dir(self, pid: str, stage: str) -> Path | None:
+        """The folder of `stage` from the project's latest run, once that stage is done, even mid-run."""
+        run = self.last.get(pid)
+        if run is None:
+            return None
+        for ev in reversed(list(run.events)):
+            if ev.get("type") == "stage_done" and ev.get("stage") == stage and ev.get("dir"):
+                return Path(ev["dir"])
+        return None
+
     def warm(self, n_views: int | None = None, generator: str = "auto") -> str | None:
         """Start loading the shape model that a run with n_views images will use (None: the multi-view default),
         so the first run doesn't wait for it. Off in-process (tests) and with I23D_PRELOAD=0."""
@@ -511,11 +521,13 @@ def create_app(home: Path | None = None, ui_dir: Path | None = None, in_process:
         if stage in ("inputs", "out"):
             d = root / stage
         else:
-            rep = _report(root)
-            s = (rep or {}).get("stages", {}).get(stage)
-            if not s:
-                raise HTTPException(404, "no such stage result")
-            d = Path(s["dir"])
+            d = eng.live_dir(pid, stage)  # a stage the current run already finished (the shape preview)
+            if d is None:
+                rep = _report(root)
+                s = (rep or {}).get("stages", {}).get(stage)
+                if not s:
+                    raise HTTPException(404, "no such stage result")
+                d = Path(s["dir"])
         f = (d / name).resolve()
         if f.parent != d.resolve() or not f.is_file():
             raise HTTPException(404, "no such file")

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, EngineEvent, follow, Info, Project } from "../api";
 import { Icon, Spinner } from "../icons";
+import ShapePreview from "./ShapePreview";
 
 type Status = "pending" | "running" | "done" | "failed";
 interface Row {
@@ -180,6 +181,10 @@ export default function GenerateStep({ info, project, onDone, onRefresh, onBack,
             {(final?.fix ?? project.run?.fix) && <span className="muted">Fix: {final?.fix ?? project.run?.fix}</span>}
           </div>
         </div>
+      )}
+
+      {rows.scale?.status === "done" && !failed && (
+        <ShapePreview key={`${runId}`} url={`/api/projects/${project.id}/file/scale/scaled.glb?run=${runId}`} />
       )}
 
       <div className="card" style={{ padding: "6px 18px" }}>
