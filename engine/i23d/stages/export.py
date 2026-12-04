@@ -74,6 +74,47 @@ class Piece:
             arrays["normals"] = self.normals
         np.savez(path, **arrays)
 
+    def drop_degenerate(self) -> int:
+        """Drop triangles with a repeated corner or (almost) no area: a remesher or the decimation can leave a
+        collapsed polygon, which gives its corners zero normals in the file and which importers delete (so the
+        file no longer matches what was baked). They cover no surface, so nothing visible changes. Then give
+        any vertex left with a zero normal the normal of the faces around it. Returns the triangles dropped."""
+        tri = self.tris()
+        P = self.verts[tri]
+        area2 = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1)
+        diag = float(np.linalg.norm(self.verts.max(0) - self.verts.min(0)))
+        rep = (tri[:, 0] == tri[:, 1]) | (tri[:, 1] == tri[:, 2]) | (tri[:, 0] == tri[:, 2])
+        bad = rep | (area2 <= (1e-7 * diag) ** 2)
+        # a polygon folded onto another (same three corner positions, often facing the other way): the pair
+        # covers no surface and its normals cancel to zero; importers drop one of the two
+        q = np.round(P / max(1e-7 * diag, 1e-12)).astype(np.int64)
+        key = np.sort(q.reshape(len(q), 3, 3).view([("x", np.int64), ("y", np.int64), ("z", np.int64)])
+                      .reshape(len(q), 3), axis=1)
+        _, inv, cnt = np.unique(key.view(np.int64).reshape(len(q), 9), axis=0, return_inverse=True,
+                                return_counts=True)
+        bad |= cnt[inv.ravel()] > 1
+        if bad.any():
+            keep = np.repeat(~bad, 3)
+            self.corners = self.corners[keep]
+            self.sizes = self.sizes[~bad]
+            if self.uv is not None:
+                self.uv = self.uv[keep]
+        if self.normals is not None:
+            n = np.asarray(self.normals, np.float64).copy()
+            zero = np.linalg.norm(n, axis=1) < 1e-6
+            if zero.any():
+                tri = self.tris()
+                P = self.verts[tri]
+                fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+                acc = np.zeros_like(n)
+                for k in range(3):
+                    np.add.at(acc, tri[:, k], fn)
+                fix = zero & (np.linalg.norm(acc, axis=1) > 0)
+                n[fix] = acc[fix] / np.linalg.norm(acc[fix], axis=1, keepdims=True)
+                n[zero & ~fix] = (0.0, 1.0, 0.0)
+                self.normals = n
+        return int(bad.sum())
+
     def tris(self):
         if not (self.sizes == 3).all():
             raise ValueError("triangles only")
@@ -141,7 +182,7 @@ def write_obj(path, pc: Piece, mtl: str | None, obj_name: str | None = None, off
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 6
+    version = 7
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
@@ -177,6 +218,12 @@ class Export(Stage):
         if p.lods:
             for r in lods.data["lods"]:
                 levels.append((r["k"], Piece.from_npz(f"{b}_LOD{r['k']}", lods.path(f"lod{r['k']}"))))
+        dropped = {k: pc.drop_degenerate() for k, pc in levels}
+        if any(dropped.values()):
+            warns.append(Warn("degenerate", "dropped collapsed triangles (no area): " + ", ".join(
+                f"LOD{k}: {n}" for k, n in dropped.items() if n), "nothing to do; they cover no surface"))
+        metrics["degenerate_dropped"] = int(sum(dropped.values()))
+        quads.normals = lod0.normals  # same vertices; zero normals fixed above
         hulls = [Piece(f"UCX_{b}_{i:02d}", v, np.full(len(f), 3, np.int32), np.asarray(f).ravel(), None, None, False)
                  for i, (v, f) in enumerate(load_hulls(coll.path("hulls")))] if p.collision else []
 

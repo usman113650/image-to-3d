@@ -111,3 +111,17 @@ def test_all_formats_with_lods_and_collision_reimport(views, home):
             assert (out / f"{f}.{fmt}").exists()
     assert "o UCX_asset_00" in (out / "asset_collision.obj").read_text()
     assert (out / "asset_orm.png").exists() and (out / "asset_normal.png").exists()
+
+
+def test_collapsed_and_folded_triangles_are_dropped():
+    pc = cube_piece()
+    V = np.vstack([pc.verts, [[1, 1, 1], [1.1, 1, 1], [1, 1.1, 1], [2, 2, 2]]])
+    n = len(pc.verts)
+    extra = [[n, n + 1, n + 2], [n, n + 2, n + 1],  # folded: same corners, opposite way
+             [n + 3, n + 3, 0], [0, 1, 1]]  # repeated corners
+    tri = np.vstack([pc.tris(), extra])
+    N = np.vstack([pc.normals, np.zeros((4, 3))])
+    p2 = Piece("asset", V, np.full(len(tri), 3, np.int32), tri.ravel(), np.zeros((tri.size, 2)), N)
+    assert p2.drop_degenerate() == 4
+    assert len(p2.sizes) == len(pc.sizes) and np.allclose(p2.tris(), pc.tris())
+    assert (np.linalg.norm(p2.normals, axis=1) > 0.99).all()
