@@ -1,0 +1,284 @@
+[
+ {
+  "asset": "drill",
+  "ok": true,
+  "lod_tris": [
+   2558,
+   1278,
+   638,
+   318
+  ],
+  "lod_err_ratio": 0.105,
+  "coll_hulls": 5,
+  "coll_covered": 100.0,
+  "coll_excess": -31.1,
+  "coll_max_verts": 64,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "degenerate: dropped collapsed triangles (no area): LOD0: 2, LOD1: 2, LOD2: 2, LOD3: 2",
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD1: 1 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": [
+   "open_mesh: LOD0 isn't closed, so excess_pct is measured against its convex hull"
+  ]
+ },
+ {
+  "asset": "hammer",
+  "ok": true,
+  "lod_tris": [
+   1860,
+   930,
+   464,
+   232
+  ],
+  "lod_err_ratio": 0.051,
+  "coll_hulls": 2,
+  "coll_covered": 100.0,
+  "coll_excess": 35.7,
+  "coll_max_verts": 52,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [],
+  "coll_warnings": []
+ },
+ {
+  "asset": "tv",
+  "ok": true,
+  "lod_tris": [
+   12520,
+   6260,
+   3130,
+   1564
+  ],
+  "lod_err_ratio": 0.021,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": 13.6,
+  "coll_max_verts": 60,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD1: 3 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD2: 3 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD3: 1 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": []
+ },
+ {
+  "asset": "vase",
+  "ok": true,
+  "lod_tris": [
+   2788,
+   1394,
+   696,
+   348
+  ],
+  "lod_err_ratio": 0.085,
+  "coll_hulls": 7,
+  "coll_covered": 100.0,
+  "coll_excess": 24.1,
+  "coll_max_verts": 64,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [],
+  "coll_warnings": []
+ },
+ {
+  "asset": "watering_can",
+  "ok": true,
+  "lod_tris": [
+   7586,
+   3792,
+   1896,
+   948
+  ],
+  "lod_err_ratio": 0.028,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": 335.9,
+  "coll_max_verts": 62,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD1: 1 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD2: 1 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD3: 1 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": []
+ },
+ {
+  "asset": "bucket",
+  "ok": true,
+  "lod_tris": [
+   7278,
+   3638,
+   1818,
+   908
+  ],
+  "lod_err_ratio": 0.034,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": 142.5,
+  "coll_max_verts": 62,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [],
+  "coll_warnings": []
+ },
+ {
+  "asset": "bust",
+  "ok": true,
+  "lod_tris": [
+   11718,
+   5858,
+   2928,
+   1464
+  ],
+  "lod_err_ratio": 0.032,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": 21.6,
+  "coll_max_verts": 64,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD2: 2 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD3: 1 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": []
+ },
+ {
+  "asset": "school_chair",
+  "ok": true,
+  "lod_tris": [
+   8538,
+   4268,
+   2134,
+   1066
+  ],
+  "lod_err_ratio": 0.036,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": 125.6,
+  "coll_max_verts": 61,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD1: 1 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD2: 1 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD3: 2 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": []
+ },
+ {
+  "asset": "armchair",
+  "ok": true,
+  "lod_tris": [
+   16082,
+   8040,
+   4020,
+   2010
+  ],
+  "lod_err_ratio": 0.028,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": 44.8,
+  "coll_max_verts": 64,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD3: 3 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": []
+ },
+ {
+  "asset": "apple",
+  "ok": true,
+  "lod_tris": [
+   5054,
+   2526,
+   1262,
+   630
+  ],
+  "lod_err_ratio": 0.048,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": 6.1,
+  "coll_max_verts": 64,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_warnings": [
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [],
+  "coll_warnings": []
+ }
+]

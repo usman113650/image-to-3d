@@ -35,8 +35,10 @@ prints one number per stage.
 
 Stages: [ingest](stages/ingest.md) → [prepare](stages/prepare.md) → [generate](stages/generate.md) →
 [scale](stages/scale.md) → [retopo](stages/retopo.md) → [uv](stages/uv.md) → [bake](stages/bake.md) →
-[materials](stages/materials.md) → [export](stages/export.md). LODs and collision come before export in M7.
+[materials](stages/materials.md) → [lods](stages/lods.md) → [collision](stages/collision.md) → [export](stages/export.md).
 
-**Blender.** uv and bake run Blender 4.5 headless, one process per call (`i23d/blender/`). It is found at
+**Blender.** uv, bake, lods and export run Blender 4.5 headless, one process per call (`i23d/blender/`). It is found at
 `I23D_BLENDER`, else the default install, else PATH. `I23D_BLENDER` may name a Python with `bpy==4.5.*`
 installed, which is how cloud sessions and tests run without a Blender install.
+
+**Node.js** runs the vendored Khronos glTF Validator in the export check (`I23D_NODE`, else PATH).

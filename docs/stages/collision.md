@@ -1,0 +1,19 @@
+# Stage: collision
+
+**What.** A few convex pieces that together wrap the object, for physics in an engine. Made by CoACD
+(approximate convex decomposition, MIT) on LOD0: up to 4 / 8 / 16 pieces for mobile / pc / hero, each with at
+most 64 corners (PhysX allows 255). Exported as `asset_collision.<fmt>` with pieces named `UCX_asset_00`,
+`_01`, ... (Unreal reads these as custom collision; other engines take them as convex mesh colliders).
+
+**Why.** A concave object (bucket, chair) needs several convex pieces, or it is solid inside. CoACD's own
+corner reduction shrinks the pieces, so a piece over the corner limit is simplified our way instead: the hull
+of a spread-out subset with each face pushed out until every point is inside (`simplify_hull`).
+
+**Check.** `covered_pct`: surface points of the object inside a piece or within 1 % of the diagonal of one
+(gate ≥ 98 %). `excess_pct`: how much bigger the pieces are than the object (reported, no gate; for an open
+mesh it is measured against the object's convex hull, so it can be negative). `max_hull_verts` ≤ 255.
+
+**Current number** (2026-12-04, PC): all 10 cover 100 % of the surface; 2 (hammer) to 8 pieces. Excess
+6 % (apple) to 45 % (armchair) on solid objects; 126–336 % on the bucket, school chair and watering can,
+whose openings and gaps (inside of the handle, between chair legs) are filled by 8 pieces. More pieces
+(`collision.max_hulls`, or platform hero) wrap those tighter.

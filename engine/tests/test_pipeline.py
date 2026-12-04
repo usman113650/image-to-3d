@@ -24,7 +24,7 @@ def test_end_to_end_multiview(views, home):
               formats=["glb", "obj"])
     last, events = run(job)
     assert last["type"] == "job_done", last
-    assert done_stages(events) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "export"]
+    assert done_stages(events) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
     m = trimesh.load(home / "runs" / "00_front" / "asset.glb", force="mesh")
     lo, hi = m.bounds
     assert hi[1] - lo[1] == pytest.approx(0.9, rel=1e-4)  # height set from the words
@@ -42,11 +42,11 @@ def test_cache_reuses_and_reruns_only_downstream(views, home):
     _, ev = run(job)
     assert done_stages(ev, cached=False) == []
     _, ev = run(job.model_copy(update={"size": "1.2 m tall"}))
-    assert done_stages(ev, cached=False) == ["scale", "retopo", "uv", "bake", "materials", "export"]
+    assert done_stages(ev, cached=False) == ["scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
     _, ev = run(job.model_copy(update={"params": {"generate": {"model": "placeholder", "resolution": 3}}}))
-    assert done_stages(ev, cached=False) == ["generate", "scale", "retopo", "uv", "bake", "materials", "export"]
+    assert done_stages(ev, cached=False) == ["generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
     _, ev = run(job.model_copy(update={"use_cache": False}))
-    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "export"]
+    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
 
 
 def test_changed_image_reruns_everything(views, home):
@@ -54,7 +54,7 @@ def test_changed_image_reruns_everything(views, home):
     run(job)
     blob(views[0], box=(100, 100, 500, 700))
     _, ev = run(job)
-    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "export"]
+    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
 
 
 def test_single_image_auto_picks_mini_and_order_names(tmp_path, home):
@@ -75,11 +75,11 @@ def test_unnamed_views_taken_in_order_with_warning(tmp_path, home):
 
 @pytest.mark.parametrize("job_kw,stage,needle", [
     ({"size": "90 x 40 cm"}, "scale", "one measurement"),
-    ({"formats": ["fbx"]}, "export", "M7"),
+    ({"formats": ["usd"]}, "export", "unknown format"),
     ({"params": {"prepare": {"fill": "big"}}}, "prepare", "bad settings"),
-    ({"params": {"lods": {}}}, None, "unknown stages"),
+    ({"params": {"lod": {}}}, None, "unknown stages"),
     ({"params": {"retopo": {"platform": "console"}}}, "retopo", "bad settings"),
-    ({"stop_after": "lods"}, None, "unknown stage"),
+    ({"stop_after": "lod"}, None, "unknown stage"),
 ])
 def test_user_errors_are_clear(views, home, job_kw, stage, needle):
     params = {"generate": {"model": "placeholder"}, **job_kw.pop("params", {})}
