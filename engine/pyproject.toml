@@ -11,6 +11,7 @@ dependencies = [
     "pydantic>=2.6",
     "scipy>=1.11",
     "trimesh>=4.0",
+    "coacd>=1.0.14",  # convex pieces for collision (MIT)
 ]
 
 [project.optional-dependencies]
@@ -27,6 +28,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["i23d*"]
+
+[tool.setuptools.package-data]
+i23d = ["blender/*.py", "gltf_validator/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

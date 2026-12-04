@@ -1,0 +1,113 @@
+import json
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from i23d import gltf as G
+from i23d import gltfcheck
+from i23d.job import Job
+from i23d.pipeline import Pipeline
+from i23d.stages.collision import simplify_hull
+from i23d.stages.export import ExportParams, Piece, compare, glb_node
+
+
+def cube_piece():
+    import trimesh
+
+    m = trimesh.creation.box((0.4, 0.2, 0.1))
+    tri = np.asarray(m.faces)
+    uv = np.tile([[0.1, 0.1], [0.9, 0.1], [0.9, 0.9]], (len(tri), 1)).astype(np.float64)
+    n = np.asarray(m.vertex_normals)
+    return Piece("asset", np.asarray(m.vertices), np.full(len(tri), 3, np.int32), tri.ravel(), uv, n)
+
+
+def pngs(d):
+    out = {}
+    for k, c in (("basecolor", (200, 80, 40)), ("orm", (255, 128, 0)), ("normal", (128, 128, 255))):
+        out[k] = d / f"{k}.png"
+        Image.new("RGB", (64, 64), c).save(out[k])
+    return out
+
+
+def test_glb_passes_the_khronos_validator(tmp_path):
+    if gltfcheck.find_node() is None:
+        pytest.skip("Node.js not found")
+    pc = cube_piece()
+    t = np.zeros((len(pc.corners), 4))
+    t[:, 0], t[:, 3] = 1.0, 1.0
+    tx = pngs(tmp_path)
+    G.write_glb(tmp_path / "a.glb", [glb_node(pc, t, G.Material(tx["basecolor"], tx["orm"], tx["normal"]))])
+    hull = Piece("UCX_asset_00", pc.verts, pc.sizes, pc.corners, None, None, False)
+    G.write_glb(tmp_path / "c.glb", [glb_node(hull, None, None)])
+    rep = gltfcheck.validate([tmp_path / "a.glb", tmp_path / "c.glb"], tmp_path / "v.json")
+    for r in rep.values():
+        assert r["errors"] == 0 and r["warnings"] == 0, r["messages"]
+
+
+def fake_dump(path, pc, verts=None, normals=None):
+    C = pc.corners
+    np.savez(path, n=1, v0=pc.verts if verts is None else verts, s0=pc.sizes, c0=C,
+             n0=(pc.normals if normals is None else normals)[C], uv0=pc.uv.astype(np.float32))
+
+
+REC = {"objects": ["asset"], "materials": [{"inputs": {
+    "Base Color": {"image": "b", "size": [64, 64], "colorspace": "sRGB"},
+    **{k: {"image": k, "size": [64, 64], "colorspace": "Non-Color"} for k in ("Roughness", "Metallic", "Normal")}}}]}
+
+
+@pytest.mark.parametrize("change,needle", [
+    (None, None),
+    ("scale", "size or position"),  # a unit mix-up (cm read as m, or the reverse)
+    ("flip", "normals differ"),  # normals inverted on import
+    ("srgb", "colour space"),  # a data map read as colour
+])
+def test_reimport_comparison_catches_what_breaks(tmp_path, change, needle):
+    pc = cube_piece()
+    rec = json.loads(json.dumps(REC))
+    if change == "scale":
+        fake_dump(tmp_path / "d.npz", pc, verts=pc.verts * 1.01)
+    elif change == "flip":
+        fake_dump(tmp_path / "d.npz", pc, normals=-pc.normals)
+    else:
+        fake_dump(tmp_path / "d.npz", pc)
+    if change == "srgb":
+        rec["materials"][0]["inputs"]["Normal"]["colorspace"] = "sRGB"
+    row = compare("asset.glb", "glb", [pc], True, tmp_path / "d.npz", rec, 0.5, ExportParams())
+    if needle is None:
+        assert row["ok"], row["problems"]
+    else:
+        assert not row["ok"] and any(needle in p for p in row["problems"]), row["problems"]
+    if change == "srgb":  # .obj can't say a map is data: reported, not failed
+        assert compare("asset.obj", "obj", [pc], True, tmp_path / "d.npz", rec, 0.5, ExportParams())["ok"]
+
+
+def test_simplified_hull_still_contains_every_point():
+    rng = np.random.default_rng(0)
+    p = rng.normal(size=(3000, 3)) * [0.3, 0.1, 0.05]
+    h = simplify_hull(p, 32)
+    from scipy.spatial import ConvexHull
+
+    eq = ConvexHull(h.vertices).equations
+    assert len(h.vertices) <= 32
+    assert (p @ eq[:, :3].T + eq[:, 3]).max() <= 1e-9
+    assert h.volume < 2.0 * ConvexHull(p).volume  # contains the points without being much bigger
+
+
+def test_all_formats_with_lods_and_collision_reimport(views, home):
+    ev = []
+    last = Pipeline().run(Job(images=views, size="90 cm tall", params={"generate": {"model": "placeholder"},
+                                                                       "bake": {"ao_samples": 8}},
+                              formats=["glb", "fbx", "obj"]), emit=ev.append)
+    assert last["type"] == "job_done", last
+    st = {e["stage"]: e["metrics"] for e in ev if e["type"] == "stage_done"}
+    lo, co, ex = st["lods"], st["collision"], st["export"]
+    assert lo["lod0_tris"] > lo["lod1_tris"] > lo["lod2_tris"] > lo["lod3_tris"] and lo["err_ratio"] <= 1
+    assert co["covered_pct"] >= 98 and co["max_hull_verts"] <= 64
+    assert ex["validator_errors"] == 0 and ex["validator_warnings"] == 0 and ex["reimport_ok"] == 1
+    out = home / "runs" / "00_front"
+    for f in ("asset", "asset_LOD1", "asset_LOD3", "asset_collision"):
+        for fmt in ("glb", "fbx", "obj"):
+            assert (out / f"{f}.{fmt}").exists()
+    assert "o UCX_asset_00" in (out / "asset_collision.obj").read_text()
+    assert (out / "asset_orm.png").exists() and (out / "asset_normal.png").exists()
