@@ -166,8 +166,6 @@ class Export(Stage):
 
         # ---- textures
         tex = self._textures(ctx, bake, mats, b)
-        for k in MAPS:
-            files[f"tex_{k}"] = tex[k].name
 
         # ---- meshes
         N0 = np.load(bake.dir / "low_normals.npy")
@@ -251,6 +249,8 @@ class Export(Stage):
                 raise StageError(str(e), "see work/fbx/fbx_log.txt in the stage folder") from None
             for j in jobs:
                 files[Path(j["path"]).name] = Path(j["path"]).name
+        for k in MAPS:  # after the meshes, so the first file is the asset itself
+            files[f"tex_{k}"] = tex[k].name
         metrics["files"] = len(written)
         for fmt in fmts:
             sz = sum((ctx.dir / n).stat().st_size for n, f_, _, _ in written if f_ == fmt)

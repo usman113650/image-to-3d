@@ -17,6 +17,7 @@ def test_worker_runs_two_jobs_in_one_process(views, home, monkeypatch):
         assert w._proc.pid == pid
     assert ev1[-1]["type"] == "job_done" and ev2[-1]["type"] == "job_done"
     assert len({e["job"] for e in ev1}) == 1 and ev1[0]["job"] != ev2[0]["job"]
+    assert ev2[-1]["files"][0].endswith("asset.glb")
     m = trimesh.load(ev2[-1]["files"][0], force="mesh")
     assert abs((m.bounds[1] - m.bounds[0])[0] - 0.6) < 1e-4
 
@@ -29,9 +30,11 @@ def test_cli_run_json(views, home, tmp_path):
     assert r.returncode == 0, r.stderr
     events = [json.loads(line) for line in r.stdout.splitlines()]
     assert events[-1]["type"] == "job_done"
-    assert sorted(p.name for p in out.iterdir()) == ["asset.glb", "asset.mtl", "asset.obj", "asset_ao.png",
-                                                     "asset_basecolor.png", "asset_metallic.png",
-                                                     "asset_normal.png", "asset_roughness.png", "report.json"]
+    names = sorted(p.name for p in out.iterdir())
+    lods = [f"asset_LOD{k}.{f}" for k in (1, 2, 3) for f in ("glb", "obj")]
+    assert names == sorted(["asset.glb", "asset.mtl", "asset.obj", "asset_collision.glb", "asset_collision.obj",
+                            *lods, *(f"asset_{m}.png" for m in ("ao", "basecolor", "metallic", "normal", "orm",
+                                                                "roughness")), "report.json"])
 
 
 def test_cli_failure_exit_code(views, home):
