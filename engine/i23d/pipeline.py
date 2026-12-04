@@ -116,7 +116,7 @@ class Pipeline:
             failed = stage.check_gates(result.metrics)
             if failed:
                 return _fail(emit, stage.id, "gate failed: " + "; ".join(failed),
-                             "the stage result is cached; see its warnings")
+                             "the stage result is cached; see its warnings", None)
 
         return self._finish(job, done, report, emit)
 

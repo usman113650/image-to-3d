@@ -22,6 +22,7 @@ it. The last model stays loaded between jobs, and only one model is in memory at
 pip install -e engine                  # on the PC: uv pip install -c C:\i23d\constraints.txt -e engine
 i23d run photos\ --size "90 cm tall"   # folder or files; front/right/back/left in the file names
 i23d run hero.png --size "60 cm wide" --format glb,obj --set generate.seed=1
+i23d run bust\ --size "50 cm tall" --set retopo.kind=organic --set retopo.platform=hero
 i23d stages | i23d generators
 ```
 Outputs: `<I23D_HOME>/runs/<name>/asset.glb` and `report.json`, which holds every stage's metrics and
@@ -33,5 +34,5 @@ warnings. The cache is in `<I23D_HOME>/cache`. `I23D_HOME` defaults to `D:\i23d_
 prints one number per stage.
 
 Stages: [ingest](stages/ingest.md) → [prepare](stages/prepare.md) → [generate](stages/generate.md) →
-[scale](stages/scale.md) → [export](stages/export.md). Repair, retopo, UV, bake, materials and LODs go
-between scale and export from M4 on.
+[scale](stages/scale.md) → [retopo](stages/retopo.md) → [export](stages/export.md). UV, bake, materials and
+LODs go between retopo and export from M5 on.

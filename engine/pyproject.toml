@@ -9,11 +9,13 @@ dependencies = [
     "numpy>=2.0",
     "pillow>=10",
     "pydantic>=2.6",
+    "scipy>=1.11",
     "trimesh>=4.0",
 ]
 
 [project.optional-dependencies]
 rembg = ["rembg>=2.0.50"]  # background removal for photos without alpha
+meshlab = ["pymeshlab>=2023.12"]  # mesh clean-up and decimation before retopo
 test = ["pytest>=8"]
 
 [project.scripts]

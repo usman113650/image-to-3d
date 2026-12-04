@@ -1,7 +1,7 @@
 """The regression table for the engine: every regression asset through the pipeline, one number per stage.
 
-  python scripts/regression/engine_table.py [--generator auto] [--method B_few_photos] [--stop-after scale]
-                                            [--assets a,b] [--json out.json]
+  python scripts/regression/engine_table.py [--generator auto] [--method B_few_photos] [--stop-after retopo]
+                                            [--assets a,b] [--json out.json] [--sheet out.png]
 
 Runs in one worker process, so the shape model loads once. Each asset uses its own size hint from
 meta.json, the way a user would type it. Columns:
@@ -11,6 +11,9 @@ meta.json, the way a user would type it. Columns:
   scale     largest error of the three real dimensions, % (against meta.json real_size_m). The size hint
             fixes one side; the other two come from the generated proportions and the generator's frame,
             so a wrong up or front axis shows up here as a large error.
+  retopo    quads (and the real-size budget), % quads, % irregular vertices, 99th-percentile distance to
+            the high-poly (% of the diagonal). --sheet renders every asset's quads with their edges
+            (front 3/4 view) into one contact sheet, through Blender.
 
 Ground truth sizes are in Blender axes (Z up, front -Y); glTF/engine axes are Y up, front +Z, so
 engine (x, y, z) = Blender (x, z, y) as extents.
@@ -29,6 +32,7 @@ sys.path.insert(0, str(REPO / "engine"))
 from i23d.job import Job  # noqa: E402
 from i23d.worker import Worker  # noqa: E402
 
+ORGANIC = {"bust", "apple"}  # the user would pick "organic" for these (creature, character, plant)
 ASSETS = ["drill", "hammer", "tv", "vase", "watering_can", "bucket", "bust", "school_chair", "armchair", "apple"]
 
 
@@ -36,7 +40,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--generator", default="auto")
     ap.add_argument("--method", default="B_few_photos")
-    ap.add_argument("--stop-after", default="scale")
+    ap.add_argument("--stop-after", default="retopo")
+    ap.add_argument("--sheet", default=None)
     ap.add_argument("--assets", default=",".join(ASSETS))
     ap.add_argument("--cache", default=None)
     ap.add_argument("--json", default=None)
@@ -47,13 +52,16 @@ def main() -> int:
         for asset in a.assets.split(","):
             meta = json.loads((REG / asset / "meta.json").read_text(encoding="utf-8"))
             images = [REG / asset / p for p in meta["inputs"][a.method]]
-            job = Job(images=images, size=meta["size_hint"], params={"generate": {"model": a.generator}},
+            job = Job(images=images, size=meta["size_hint"], params={"generate": {"model": a.generator},
+                                                            "retopo": {"kind": "organic" if asset in ORGANIC
+                                                                       else "hard-surface"}},
                       stop_after=a.stop_after, name=f"regression_{asset}_{a.method}",
                       cache=Path(a.cache) if a.cache else None)
-            stages, last = {}, {}
+            stages, dirs, last = {}, {}, {}
             for ev in w.run(job):
                 if ev["type"] == "stage_done":
                     stages[ev["stage"]] = ev["metrics"]
+                    dirs[ev["stage"]] = ev["dir"]
                 last = ev
             row = {"asset": asset, "ok": last.get("type") == "job_done", "error": last.get("error")}
             if "prepare" in stages:
@@ -67,22 +75,75 @@ def main() -> int:
                 want = [gt["x"], gt["z"], gt["y"]]
                 row["scale_dims_m"] = got
                 row["scale_max_err_pct"] = round(max(abs(g - t) / t for g, t in zip(got, want)) * 100, 1)
+            if "retopo" in stages:
+                r = stages["retopo"]
+                row.update({"retopo_quads": r["faces"], "retopo_target": r["target_quads"],
+                            "retopo_quad_pct": r["quad_pct"], "retopo_irregular_pct": r["irregular_pct"],
+                            "retopo_p99_pct": r["dist_p99_pct"], "retopo_dir": dirs["retopo"]})
             rows.append(row)
             print(json.dumps(row), flush=True)
 
-    print("\n| asset | prepare coverage | generate s | faces | scale max dim error % |\n|-|-|-|-|-|")
+    print("\n| asset | prepare coverage | generate s | faces | scale max dim error % | retopo quads (budget) | "
+          "quads % | irregular % | p99 dist % |\n|-|-|-|-|-|-|-|-|-|")
     for r in rows:
         if not r["ok"]:
-            print(f"| {r['asset']} | failed: {r['error']} | | | |")
+            print(f"| {r['asset']} | failed: {r['error']} | | | | | | | |")
             continue
+        rq = f"{r['retopo_quads']} ({r['retopo_target']})" if "retopo_quads" in r else ""
         print(f"| {r['asset']} | {r.get('prepare_min_coverage', '')} | {r.get('generate_s', '')} | "
-              f"{r.get('generate_faces', '')} | {r.get('scale_max_err_pct', '')} |")
+              f"{r.get('generate_faces', '')} | {r.get('scale_max_err_pct', '')} | {rq} | "
+              f"{r.get('retopo_quad_pct', '')} | {r.get('retopo_irregular_pct', '')} | {r.get('retopo_p99_pct', '')} |")
     errs = [r["scale_max_err_pct"] for r in rows if "scale_max_err_pct" in r]
     if errs:
         print(f"| **mean** | | | | {sum(errs) / len(errs):.1f} |")
+    p99 = [r["retopo_p99_pct"] for r in rows if "retopo_p99_pct" in r]
+    if p99:
+        print(f"| **mean retopo p99** | | | | | | | | {sum(p99) / len(p99):.2f} |")
+    if a.sheet:
+        sheet(rows, Path(a.sheet))
     if a.json:
         Path(a.json).write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
     return 0 if all(r["ok"] for r in rows) else 1
+
+
+def sheet(rows: list[dict], out: Path) -> None:
+    """Front 3/4 renders of every asset's quads with edges drawn, 5 per row, labelled."""
+    import os
+    import subprocess
+
+    import trimesh
+    from PIL import Image, ImageDraw
+
+    blender = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.parent / (out.stem + "_renders")
+    tmp.mkdir(exist_ok=True)
+    jobs = []
+    for r in rows:
+        if "retopo_dir" not in r:
+            continue
+        d = Path(r["retopo_dir"])
+        hp = trimesh.load(str(d / "highpoly.ply"), force="mesh", process=False)
+        jobs.append({"mesh": str(d / "quads.obj"), "out": str(tmp / r["asset"]), "wire": True,
+                     "frame": [hp.bounds[0].tolist(), hp.bounds[1].tolist()]})
+    jp = tmp / "jobs.json"
+    jp.write_text(json.dumps(jobs), encoding="utf-8")
+    subprocess.run([blender, "-b", "--factory-startup", "--python", str(REPO / "scripts" / "retopo" / "render_wire.py"),
+                    "--", str(jp)], check=True, stdout=subprocess.DEVNULL)
+    tile, head, per_row = 400, 44, 5
+    done = [r for r in rows if "retopo_dir" in r]
+    n_rows = (len(done) + per_row - 1) // per_row
+    im = Image.new("RGB", (tile * per_row, n_rows * (tile + head)), "white")
+    dr = ImageDraw.Draw(im)
+    for i, r in enumerate(done):
+        x, y = (i % per_row) * tile, (i // per_row) * (tile + head)
+        dr.text((x + 8, y + 4), f"{r['asset']}: {r['retopo_quads']} quads (budget {r['retopo_target']})",
+                fill="black")
+        dr.text((x + 8, y + 22), f"{r['retopo_quad_pct']}% quads, {r['retopo_irregular_pct']}% irregular, "
+                f"p99 {r['retopo_p99_pct']}%", fill=(70, 70, 70))
+        im.paste(Image.open(tmp / f"{r['asset']}_front.png").convert("RGB").resize((tile, tile)), (x, y + head))
+    im.save(out, optimize=True)
+    print(f"sheet: {out}")
 
 
 if __name__ == "__main__":
