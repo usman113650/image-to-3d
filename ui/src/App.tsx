@@ -97,6 +97,7 @@ export default function App() {
     if (s === "images") return Object.keys(project.images).length > 0;
     if (s === "size") return !!project.size;
     if (s === "generate") return hasResult;
+    if (s === "review") return hasResult && step === "export";
     return false;
   };
 

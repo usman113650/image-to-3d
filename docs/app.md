@@ -26,4 +26,7 @@ cd ui && npm ci && npm run build && cd ..                     # once, and after 
 i23d app                                                      # or: npm run dev in ui/ with `i23d app --no-browser`
 ```
 
-**Current number.** The whole flow runs in the browser with no console errors, checked by `screens.cjs` (14 screens).
+**Current number.** On the PC (2026-12-04) the whole flow ran in the browser with no console errors:
+armchair, 4 photos, 738 s wall time; bust, 1 photo, 375 s. Model loading is about 60 % of the generate
+stage, and collision is the next slowest (143 s on the armchair), both M9 targets. Screens: `docs/app/armchair/`,
+`docs/app/bust/` (made by `ui/scripts/screens.cjs`).

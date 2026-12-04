@@ -15,7 +15,7 @@ function group(name: string) {
   return "Model";
 }
 
-export default function ExportStep({ info: _info, project, result, notify, onRerun, onBack, onError }: {
+export default function ExportStep({ info: _info, project, result, notify: _notify, onRerun, onBack, onError }: {
   info: Info;
   project: Project;
   result: Result;
@@ -61,7 +61,6 @@ export default function ExportStep({ info: _info, project, result, notify, onRer
       }
       const r = await api.save(project.id, folder, formats);
       setSaved(r);
-      notify(`Saved ${r.files.length} files`);
     } catch (e) {
       onError(String((e as Error).message ?? e));
     } finally {

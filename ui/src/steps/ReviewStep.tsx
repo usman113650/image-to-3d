@@ -122,7 +122,7 @@ export default function ReviewStep({ project, result, onNext }: { project: Proje
         <div className="col" style={{ gap: 4 }}>
           <h2>{project.name}</h2>
           <span className="muted small">
-            {cm(sc.width_m)} × {cm(sc.height_m)} × {cm(sc.depth_m)} cm (w × h × d) · made in {Math.round(total)} s
+            {cm(sc.width_m)} × {cm(sc.height_m)} × {cm(sc.depth_m)} cm (w × h × d) · {Math.round(total)} s of engine time
           </span>
         </div>
 
