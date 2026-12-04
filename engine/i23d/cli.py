@@ -5,6 +5,7 @@
            [--no-cache] [--in-process] [--json]
   i23d stages        the stages, their versions and settings
   i23d generators    the shape models and what they need
+  i23d app [--port 8723] [--no-browser]   the app: local server + web UI in the browser
 """
 from __future__ import annotations
 
@@ -105,6 +106,26 @@ def cmd_generators(a) -> int:
     return 0
 
 
+def cmd_app(a) -> int:
+    try:
+        import uvicorn
+
+        from .server import create_app
+    except ImportError as e:
+        print(f"the app needs its extra packages ({e.name}): pip install -e engine[app]", file=sys.stderr)
+        return 1
+    app = create_app(in_process=a.in_process)
+    url = f"http://127.0.0.1:{a.port}/"
+    if not a.no_browser:
+        import threading
+        import webbrowser
+
+        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    print(f"Image to 3D is running at {url}  (Ctrl+C to stop)", flush=True)
+    uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="i23d", description="images of an object -> 3D asset")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -124,6 +145,11 @@ def main(argv: list[str] | None = None) -> int:
     r.set_defaults(fn=cmd_run)
     sub.add_parser("stages", help="list stages and settings").set_defaults(fn=cmd_stages)
     sub.add_parser("generators", help="list shape models").set_defaults(fn=cmd_generators)
+    ap_app = sub.add_parser("app", help="start the app (local server + web UI)")
+    ap_app.add_argument("--port", type=int, default=8723)
+    ap_app.add_argument("--no-browser", action="store_true", help="don't open the browser")
+    ap_app.add_argument("--in-process", action="store_true", help="no worker process (debugging)")
+    ap_app.set_defaults(fn=cmd_app)
     a = ap.parse_args(argv)
     return a.fn(a)
 
