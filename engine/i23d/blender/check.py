@@ -172,6 +172,31 @@ def render(obs, path, frame):
     bpy.ops.render.render(write_still=True)
 
 
+def add_wire(obs):
+    """Draw the triangle edges: every material mixes to black along a 1-pixel wireframe."""
+    done = set()
+    for ob in obs:
+        for m in ob.data.materials:
+            if m is None or m.name in done or not m.use_nodes:
+                continue
+            done.add(m.name)
+            nt = m.node_tree
+            outn = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output)
+            surf = outn.inputs["Surface"].links[0].from_socket if outn.inputs["Surface"].is_linked else None
+            if surf is None:
+                continue
+            wire = nt.nodes.new("ShaderNodeWireframe")
+            wire.use_pixel_size = True
+            wire.inputs["Size"].default_value = 1.0
+            black = nt.nodes.new("ShaderNodeEmission")
+            black.inputs["Color"].default_value = (0.02, 0.02, 0.02, 1)
+            mix = nt.nodes.new("ShaderNodeMixShader")
+            nt.links.new(wire.outputs["Fac"], mix.inputs["Fac"])
+            nt.links.new(surf, mix.inputs[1])
+            nt.links.new(black.outputs["Emission"], mix.inputs[2])
+            nt.links.new(mix.outputs["Shader"], outn.inputs["Surface"])
+
+
 def main():
     job = json.loads(open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8").read())
     out = {"files": []}
@@ -202,6 +227,10 @@ def main():
                 pts = np.concatenate([np.asarray([ob.matrix_world @ Vector(b) for b in ob.bound_box]) for ob in obs])
                 frame = [pts.min(0).tolist(), pts.max(0).tolist()]
             render(obs, f["render"], frame)
+            if f.get("render_wire"):
+                add_wire(obs)
+                bpy.context.scene.render.filepath = f["render_wire"]
+                bpy.ops.render.render(write_still=True)
         out["files"].append(rec)
     out["total_s"] = round(time.perf_counter() - t0, 2)
     with open(job["result"], "w", encoding="utf-8") as fh:

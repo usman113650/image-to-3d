@@ -141,7 +141,7 @@ def write_obj(path, pc: Piece, mtl: str | None, obj_name: str | None = None, off
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 5
+    version = 6
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
@@ -290,8 +290,11 @@ class Export(Stage):
         frame = [frame.min(0).tolist(), frame.max(0).tolist()]
         to_render = {fname(0, f) for f in fmts} | ({n for n, f_, _, _ in written if f_ == "glb"} if "glb" in fmts
                                                  else {n for n, f_, _, _ in written if f_ == fmts[0]})
+        lf = "glb" if "glb" in fmts else fmts[0]
+        lod_files = {fname(k, lf) for k, _ in levels}
         jobs = [{"path": str(ctx.dir / n), "dump": str(work / f"dump_{i}.npz"),
                  "render": str(work / f"render_{n.replace('.', '_')}.png") if p.render and n in to_render else None,
+                 "render_wire": str(work / f"wire_{n.replace('.', '_')}.png") if p.render and n in lod_files else None,
                  "frame_blender": frame} for i, (n, _, _, _) in enumerate(written)]
         try:
             r = BL.run("check.py", {"files": jobs, "render_res": 384}, work / "check")
@@ -451,14 +454,15 @@ def _uv_area(uv, sizes):
 
 
 def _preview(path, work, fmts, written, levels, hulls, lod_rows, b):
-    """Row 1: LOD0 re-imported from each format. Row 2: the LODs (from .glb, else the first format).
+    """Row 1: LOD0 re-imported from each format. Row 2: the LODs with their triangle edges (from .glb, else the
+    first format).
     Row 3: the collision pieces."""
     from PIL import ImageDraw
 
     t = 300
 
-    def tile(n):
-        f = work / f"render_{n.replace('.', '_')}.png"
+    def tile(n, kind="render"):
+        f = work / f"{kind}_{n.replace('.', '_')}.png"
         if not f.exists():
             return None
         im = Image.open(f).convert("RGBA").resize((t, t))
@@ -467,17 +471,17 @@ def _preview(path, work, fmts, written, levels, hulls, lod_rows, b):
 
     lf = "glb" if "glb" in fmts else fmts[0]
     tris = {0: int(len(levels[0][1].corners) // 3), **{r["k"]: r["tris"] for r in lod_rows}}
-    rows = [[(f"{b}.{f} in Blender", f"{b}.{f}") for f in fmts],
-            [(f"LOD{k}: {tris.get(k, '?')} triangles", f"{b}.{lf}" if k == 0 else f"{b}_LOD{k}.{lf}")
+    rows = [[(f"{b}.{f} in Blender", f"{b}.{f}", "render") for f in fmts],
+            [(f"LOD{k}: {tris.get(k, '?')} triangles", f"{b}.{lf}" if k == 0 else f"{b}_LOD{k}.{lf}", "wire")
              for k, _ in levels]]
     if hulls:
-        rows.append([(f"collision: {len(hulls)} convex pieces", f"{b}_collision.{lf}")])
+        rows.append([(f"collision: {len(hulls)} convex pieces", f"{b}_collision.{lf}", "render")])
     cols = max(len(r) for r in rows)
     sheet = Image.new("RGB", (cols * t, len(rows) * (t + 20)), "white")
     dr = ImageDraw.Draw(sheet)
     for i, row in enumerate(rows):
-        for j, (label, n) in enumerate(row):
-            im = tile(n)
+        for j, (label, n, kind) in enumerate(row):
+            im = tile(n, kind)
             if im is not None:
                 sheet.paste(im, (j * t, i * (t + 20) + 20))
             dr.text((j * t + 6, i * (t + 20) + 4), label, fill="black")
