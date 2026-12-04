@@ -10,7 +10,9 @@ from .. import resources as R
 from ..stage import Params, Stage, StageError, StageResult, Warn
 from . import _mesh
 
-KEEP_MODEL_FREE_GB = 4.0  # after generating, drop the model if less RAM than this is free (not a param: no cache effect)
+# After generating, drop the model unless this much RAM is still free (not a param: no cache effect). On the
+# 16 GB PC the later stages ran with 3-5 GB free and paged to disk when the model stayed, so it is dropped there.
+KEEP_MODEL_FREE_GB = 8.0
 
 
 class GenerateParams(Params):

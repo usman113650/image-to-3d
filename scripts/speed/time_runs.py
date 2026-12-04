@@ -100,6 +100,8 @@ def run(assets: list[str], method: str, cold: bool, tag: str) -> list[dict]:
                 if ev["stage"] == "generate":
                     row["load_s"] = ev["metrics"].get("load_s")
                     row["generate_s"] = ev["metrics"].get("generate_s")
+                    row["free_ram_gb"] = ev["metrics"].get("free_ram_gb")
+                    row["model_unloaded"] = ev["metrics"].get("model_unloaded", False)
             last = ev
         row["total_s"] = round(time.perf_counter() - t, 1)
         row["ok"] = last.get("type") == "job_done"

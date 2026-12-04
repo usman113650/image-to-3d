@@ -53,6 +53,30 @@ def _no_random_init():
             setattr(torch.nn.init, n, f)
 
 
+def _build(instantiate, cfg: dict, sd: dict):
+    """One sub-network with the checkpoint's weights. First try building it with no memory at all (the meta
+    device) and taking the checkpoint's fp16 tensors as its weights, so the weights exist once; if anything is
+    left unfilled, build it the ordinary way (in fp32, then fill it)."""
+    import itertools
+
+    import torch
+
+    if sd:
+        try:
+            with torch.device("meta"), _no_random_init():
+                m = instantiate(cfg)
+            m.load_state_dict(sd, strict=True, assign=True)
+            if not any(t.is_meta for t in itertools.chain(m.parameters(), m.buffers())):
+                return m
+        except Exception:
+            pass
+    with _no_random_init():
+        m = instantiate(cfg)
+    if sd:
+        m.load_state_dict(sd, strict=True)
+    return m
+
+
 def _load_lean(cls, repo: str, subfolder: str):
     """Hunyuan's from_single_file, rebuilt to use less RAM. The original reads the whole fp16 checkpoint into
     memory, then builds every sub-network in fp32 next to it, and builds a VAE that enable_flashvdm throws away.
@@ -72,12 +96,9 @@ def _load_lean(cls, repo: str, subfolder: str):
     with safe_open(ckpt_path, framework="pt", device="cpu") as f:
         keys = list(f.keys())
         for name in ("model", "conditioner"):  # the VAE is replaced by the turbo one in enable_flashvdm
-            with _no_random_init():
-                m = instantiate_from_config(config[name])
             pre = name + "."
             sd = {k[len(pre):]: f.get_tensor(k) for k in keys if k.startswith(pre)}
-            if sd or name == "model":
-                m.load_state_dict(sd, strict=True)
+            m = _build(instantiate_from_config, config[name], sd)
             del sd
             _params_to(m, torch.float16)
             m.eval()
