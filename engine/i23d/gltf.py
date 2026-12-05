@@ -87,12 +87,15 @@ def write_glb(path: Path, nodes: list[Node]) -> None:
 
     for nd in nodes:
         attrs = {"POSITION": accessor(nd.positions, "VEC3", ARRAY_BUFFER, minmax=True)}
+        n = None
         if nd.normals is not None:
-            n = nd.normals / np.maximum(np.linalg.norm(nd.normals, axis=1, keepdims=True), 1e-12)
+            n = unit_rows(nd.normals, np.array([0.0, 1.0, 0.0]))
             attrs["NORMAL"] = accessor(n, "VEC3", ARRAY_BUFFER)
         if nd.tangents is not None:
             t = np.array(nd.tangents, np.float64)
-            t[:, :3] /= np.maximum(np.linalg.norm(t[:, :3], axis=1, keepdims=True), 1e-12)
+            # MikkTSpace gives a zero tangent where a triangle's UVs collapse (decimated LODs): any direction
+            # across the normal is as good there, and glTF needs unit length
+            t[:, :3] = unit_rows(t[:, :3], None if n is None else n)
             t[:, 3] = np.where(t[:, 3] < 0, -1.0, 1.0)
             attrs["TANGENT"] = accessor(t, "VEC4", ARRAY_BUFFER)
         if nd.uv is not None:
@@ -119,3 +122,23 @@ def write_glb(path: Path, nodes: list[Node]) -> None:
         f.write(struct.pack("<III", 0x46546C67, 2, total))
         f.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
         f.write(struct.pack("<II", len(bin_), 0x004E4942) + bin_)
+
+
+def unit_rows(v, fallback) -> np.ndarray:
+    """Rows scaled to unit length. A row too short (or not finite) to scale gets `fallback`: one vector for all,
+    or per row a normal to stand across (a unit vector perpendicular to it), or None for +X."""
+    v = np.array(v, np.float64)
+    ln = np.linalg.norm(v, axis=1)
+    bad = ~np.isfinite(ln) | (ln < 1e-9)
+    v[~bad] /= ln[~bad, None]
+    if bad.any():
+        if fallback is None:
+            v[bad] = (1.0, 0.0, 0.0)
+        elif np.ndim(fallback) == 1:
+            v[bad] = fallback
+        else:
+            nb = np.asarray(fallback, np.float64)[bad]
+            axis = np.where(np.abs(nb[:, :1]) < 0.9, [[1.0, 0.0, 0.0]], [[0.0, 1.0, 0.0]])
+            c = np.cross(nb, axis)
+            v[bad] = c / np.maximum(np.linalg.norm(c, axis=1, keepdims=True), 1e-12)
+    return v
