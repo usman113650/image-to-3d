@@ -130,3 +130,16 @@ def test_save_copies_only_the_chosen_formats(client, views, tmp_path):
     assert r.status_code == 200, r.text
     assert sorted(x.name for x in dest.iterdir()) == ["asset.mtl", "asset.obj", "asset_basecolor.png"]
     assert client.post(f"/api/projects/{p['id']}/save", json={"folder": "relative/dir"}).status_code == 400
+
+
+def test_shape_preview_is_served_before_the_report(client, views, tmp_path):
+    """The Generate page shows the scaled shape as soon as that stage is done, before the run writes its report."""
+    p = make(client, views)
+    s = Settings(generator="placeholder").model_dump()
+    client.patch(f"/api/projects/{p['id']}", json={"size": "50 cm tall", "settings": s})
+    client.post(f"/api/projects/{p['id']}/run", json={"stop_after": "scale"})
+    assert wait(client, p["id"])["run"]["status"] == "done"
+    (tmp_path / "home" / "projects" / p["id"] / "out" / "report.json").unlink()  # as mid-run: no report yet
+    r = client.get(f"/api/projects/{p['id']}/file/scale/scaled.glb")
+    assert r.status_code == 200 and r.content[:4] == b"glTF"
+    assert client.get(f"/api/projects/{p['id']}/file/retopo/quads.obj").status_code == 404

@@ -101,6 +101,14 @@ def get(key: str) -> Generator:
     return g
 
 
+def unload() -> None:
+    """Drop the loaded model, if any (to give its RAM back to the stages after generate)."""
+    global _loaded
+    if _loaded is not None:
+        _loaded.unload()
+        _loaded = None
+
+
 def loaded_key() -> str | None:
     return _loaded.key if _loaded is not None else None
 

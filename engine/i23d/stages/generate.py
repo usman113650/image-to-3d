@@ -6,8 +6,13 @@ import time
 from PIL import Image
 
 from .. import generators as G
+from .. import resources as R
 from ..stage import Params, Stage, StageError, StageResult, Warn
 from . import _mesh
+
+# After generating, drop the model unless this much RAM is still free (not a param: no cache effect). On the
+# 16 GB PC the later stages ran with 3-5 GB free and paged to disk when the model stayed, so it is dropped there.
+KEEP_MODEL_FREE_GB = 8.0
 
 
 class GenerateParams(Params):
@@ -59,11 +64,21 @@ class Generate(Stage):
         metrics = {"model": key, **_mesh.stats(mesh), "load_s": round(load_s, 1), "generate_s": round(gen_s, 1)}
         if peak:
             metrics["peak_vram_gb"] = peak()
+        # Keep the model for the next run only if the later stages (Blender, CoACD) still have room; otherwise
+        # Windows pages to disk and the PC hangs. The app loads it again in the background when it's needed.
+        free = R.free_ram_gb()
+        settings = gen.settings(hints)
+        if free is not None and free < KEEP_MODEL_FREE_GB:
+            del gen
+            G.unload()
+            metrics["model_unloaded"] = True
+        if free is not None:
+            metrics["free_ram_gb"] = round(free, 1)
         if key == "placeholder":
             warns.append(Warn("placeholder", "the placeholder generator makes an ellipsoid, not the object",
                               "use model=auto on a machine with the GPU set up"))
         return StageResult(files={"mesh": "raw.glb"},
-                           data={"model": key, "views": [v.name for v in views], "settings": gen.settings(hints)},
+                           data={"model": key, "views": [v.name for v in views], "settings": settings},
                            metrics=metrics, warnings=warns)
 
 

@@ -94,9 +94,17 @@ def silhouette(xy: np.ndarray, polys, width: int, height: int) -> np.ndarray:
     im = Image.new("1", (width, height), 0)
     d = ImageDraw.Draw(im)
     groups = polys if isinstance(polys, dict) else group_polys(polys)
+    draw = getattr(d, "draw", None)
     for arr in groups.values():
-        for q in xy[arr].tolist():
-            d.polygon([tuple(p) for p in q], fill=1)
+        flat = xy[arr].reshape(len(arr), -1).tolist()
+        if draw is not None and hasattr(draw, "draw_polygon"):
+            # Pillow's own C call, without ImageDraw.polygon's per-call colour lookup: the same pixels, ~2x faster
+            # (camera fitting draws millions of polygons)
+            for q in flat:
+                draw.draw_polygon(q, 1, 1)
+        else:
+            for q in flat:
+                d.polygon(q, fill=1)
     return np.asarray(im, bool)
 
 

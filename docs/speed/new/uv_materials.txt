@@ -1,0 +1,252 @@
+
+===== school_chair: job_done 
+
+--- school_chair / uv: 159.15 s, blender calls [['uv', 35.14]]
+         17435461 function calls (17435366 primitive calls) in 159.068 seconds
+
+   Ordered by: cumulative time
+   List reduced from 808 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.006    0.006  159.068  159.068 D:\Image to 3D App\engine\i23d\stages\uv.py:94(run)
+        1    0.003    0.003  119.805  119.805 D:\Image to 3D App\engine\i23d\stages\uv.py:63(_pack)
+        2    0.153    0.077  114.307   57.153 D:\Image to 3D App\engine\i23d\uvpack.py:135(pack)
+       19    3.775    0.199  113.352    5.966 D:\Image to 3D App\engine\i23d\uvpack.py:97(_place)
+    15327    2.494    0.000   85.247    0.006 C:\i23d\venv\Lib\site-packages\scipy\signal\_signaltools.py:591(fftconvolve)
+    15327    5.747    0.000   78.889    0.005 C:\i23d\venv\Lib\site-packages\scipy\signal\_signaltools.py:487(_freq_domain_conv)
+    45981    0.137    0.000   72.764    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_backend.py:19(__ua_function__)
+    45981    2.147    0.000   72.533    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_basic_backend.py:52(_execute_nD)
+    30654    0.039    0.000   47.225    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_basic_backend.py:136(rfftn)
+    30654    0.199    0.000   45.119    0.001 C:\i23d\venv\Lib\site-packages\scipy\fft\_pocketfft\basic.py:157(r2cn)
+    30654   39.607    0.001   39.607    0.001 {built-in method scipy.fft._pocketfft.pypocketfft.r2c}
+        1    0.000    0.000   35.144   35.144 D:\Image to 3D App\engine\i23d\blender\__init__.py:43(run)
+        1    0.000    0.000   35.142   35.142 C:\i23d\python312\Lib\subprocess.py:506(run)
+        1    0.000    0.000   35.089   35.089 C:\i23d\python312\Lib\subprocess.py:1165(communicate)
+        1    0.000    0.000   35.060   35.060 C:\i23d\python312\Lib\subprocess.py:1603(_communicate)
+        2    0.000    0.000   35.059   17.530 C:\i23d\python312\Lib\threading.py:1117(join)
+        2    0.000    0.000   35.059   17.530 C:\i23d\python312\Lib\threading.py:1155(_wait_for_tstate_lock)
+    14/10    0.000    0.000   35.059    3.506 {method 'acquire' of '_thread.lock' objects}
+      2/1    0.001    0.000   35.059   35.059 C:\i23d\python312\Lib\threading.py:1018(_bootstrap)
+      2/1    0.000    0.000   35.059   35.059 C:\i23d\python312\Lib\threading.py:1058(_bootstrap_inner)
+      2/1    0.000    0.000   35.059   35.059 C:\i23d\python312\Lib\threading.py:1001(run)
+      3/2   35.058   11.686   35.059   17.529 {method 'read' of '_io.TextIOWrapper' objects}
+      2/1    0.000    0.000   35.059   35.059 C:\i23d\python312\Lib\subprocess.py:1598(_readerthread)
+    15327    0.026    0.000   25.373    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_basic_backend.py:147(irfftn)
+    15327    0.142    0.000   25.237    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_pocketfft\basic.py:186(c2rn)
+    15327   24.482    0.002   24.482    0.002 {built-in method scipy.fft._pocketfft.pypocketfft.c2r}
+     7764    5.170    0.001   16.364    0.002 D:\Image to 3D App\engine\i23d\uvpack.py:75(mask)
+   452580    6.191    0.000    8.236    0.000 C:\i23d\venv\Lib\site-packages\numpy\_core\numeric.py:1230(roll)
+       18    4.415    0.245    7.259    0.403 D:\Image to 3D App\engine\i23d\uvq.py:81(rasterise)
+    45981    4.082    0.000    4.435    0.000 C:\i23d\venv\Lib\site-packages\scipy\fft\_pocketfft\helper.py:146(_fix_shape)
+
+
+
+
+--- school_chair / materials: 49.33 s, blender calls []
+         40753286 function calls (40751043 primitive calls) in 49.219 seconds
+
+   Ordered by: cumulative time
+   List reduced from 592 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.133    0.133   49.219   49.219 D:\Image to 3D App\engine\i23d\stages\materials.py:64(run)
+        1    0.001    0.001   40.871   40.871 D:\Image to 3D App\engine\i23d\project.py:141(fit_cameras)
+     1862    0.062    0.000   39.775    0.021 D:\Image to 3D App\engine\i23d\project.py:110(_iou)
+     1862   13.052    0.007   38.913    0.021 D:\Image to 3D App\engine\i23d\raster.py:89(silhouette)
+      334    0.011    0.000   29.328    0.088 D:\Image to 3D App\engine\i23d\project.py:166(joint)
+  7943292    5.252    0.000   23.875    0.000 C:\i23d\venv\Lib\site-packages\PIL\ImageDraw.py:343(polygon)
+        6    0.000    0.000   23.352    3.892 C:\i23d\venv\Lib\site-packages\scipy\optimize\_minimize.py:54(minimize)
+        6    0.016    0.003   23.351    3.892 C:\i23d\venv\Lib\site-packages\scipy\optimize\_optimize.py:700(_minimize_neldermead)
+      543    0.004    0.000   23.324    0.043 C:\i23d\venv\Lib\site-packages\scipy\optimize\_optimize.py:555(function_wrapper)
+  7943292   10.499    0.000   10.499    0.000 {method 'draw_polygon' of 'ImagingDraw' objects}
+      372    0.006    0.000    8.228    0.022 D:\Image to 3D App\engine\i23d\project.py:189(own)
+  7943292    4.724    0.000    8.124    0.000 C:\i23d\venv\Lib\site-packages\PIL\ImageDraw.py:136(_getink)
+        4    0.215    0.054    3.860    0.965 D:\Image to 3D App\engine\i23d\texture.py:66(view_samples)
+        4    0.002    0.000    3.272    0.818 D:\Image to 3D App\engine\i23d\project.py:119(_refine_2d)
+        9    2.073    0.230    2.245    0.249 D:\Image to 3D App\engine\i23d\raster.py:17(rasterize)
+  7945154    2.048    0.000    2.048    0.000 {method 'draw_ink' of 'ImagingDraw' objects}
+     5588    1.775    0.000    1.775    0.000 {method 'tolist' of 'numpy.ndarray' objects}
+  8014178    1.369    0.000    1.370    0.000 {built-in method builtins.isinstance}
+       13    1.200    0.092    1.254    0.096 D:\Image to 3D App\engine\i23d\texture.py:27(bilinear)
+     3586    0.392    0.000    1.130    0.000 D:\Image to 3D App\engine\i23d\project.py:65(plane)
+     1712    0.014    0.000    1.012    0.001 D:\Image to 3D App\engine\i23d\project.py:161(cam)
+     9993    1.004    0.000    1.004    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+     1712    0.032    0.000    0.993    0.001 D:\Image to 3D App\engine\i23d\project.py:96(_place)
+        1    0.385    0.385    0.814    0.814 D:\Image to 3D App\engine\i23d\texture.py:158(delight)
+     1874    0.111    0.000    0.765    0.000 D:\Image to 3D App\engine\i23d\project.py:76(project)
+        1    0.184    0.184    0.683    0.683 D:\Image to 3D App\engine\i23d\texture.py:44(__init__)
+        7    0.092    0.013    0.673    0.096 C:\i23d\venv\Lib\site-packages\scipy\ndimage\_morphology.py:2435(distance_transform_edt)
+     3586    0.047    0.000    0.644    0.000 D:\Image to 3D App\engine\i23d\project.py:51(basis)
+     7172    0.193    0.000    0.530    0.000 C:\i23d\venv\Lib\site-packages\numpy\_core\numeric.py:1567(cross)
+        7    0.493    0.070    0.493    0.070 {built-in method scipy.ndimage._nd_image.euclidean_feature_transform}
+
+
+
+
+===== armchair: job_done 
+
+--- armchair / uv: 86.41 s, blender calls [['uv', 44.04]]
+         12580105 function calls (12580048 primitive calls) in 86.400 seconds
+
+   Ordered by: cumulative time
+   List reduced from 586 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.012    0.012   86.400   86.400 D:\Image to 3D App\engine\i23d\stages\uv.py:94(run)
+        1    0.000    0.000   44.044   44.044 D:\Image to 3D App\engine\i23d\blender\__init__.py:43(run)
+        1    0.000    0.000   44.042   44.042 C:\i23d\python312\Lib\subprocess.py:506(run)
+        1    0.000    0.000   44.032   44.032 C:\i23d\python312\Lib\subprocess.py:1165(communicate)
+        1    0.000    0.000   44.007   44.007 C:\i23d\python312\Lib\subprocess.py:1603(_communicate)
+        2    0.000    0.000   44.007   22.003 C:\i23d\python312\Lib\threading.py:1117(join)
+    14/10    0.000    0.000   44.007    4.401 {method 'acquire' of '_thread.lock' objects}
+        2    0.000    0.000   44.007   22.003 C:\i23d\python312\Lib\threading.py:1155(_wait_for_tstate_lock)
+      2/1    0.001    0.000   44.007   44.007 C:\i23d\python312\Lib\threading.py:1018(_bootstrap)
+      2/1    0.000    0.000   44.006   44.006 C:\i23d\python312\Lib\threading.py:1058(_bootstrap_inner)
+      2/1    0.000    0.000   44.006   44.006 C:\i23d\python312\Lib\threading.py:1001(run)
+      2/1    0.000    0.000   44.006   44.006 C:\i23d\python312\Lib\subprocess.py:1598(_readerthread)
+      6/5    0.000    0.000   44.006    8.801 {method 'close' of '_io.TextIOWrapper' objects}
+        1    0.003    0.003   34.594   34.594 D:\Image to 3D App\engine\i23d\stages\uv.py:63(_pack)
+        1    0.144    0.144   24.564   24.564 D:\Image to 3D App\engine\i23d\uvpack.py:135(pack)
+       14    0.840    0.060   23.764    1.697 D:\Image to 3D App\engine\i23d\uvpack.py:97(_place)
+        6    8.498    1.416   13.950    2.325 D:\Image to 3D App\engine\i23d\uvq.py:81(rasterise)
+     2001    0.365    0.000   13.162    0.007 C:\i23d\venv\Lib\site-packages\scipy\signal\_signaltools.py:591(fftconvolve)
+     2001    0.923    0.000   12.338    0.006 C:\i23d\venv\Lib\site-packages\scipy\signal\_signaltools.py:487(_freq_domain_conv)
+     6003    0.021    0.000   11.364    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_backend.py:19(__ua_function__)
+     6003    0.334    0.000   11.328    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_basic_backend.py:52(_execute_nD)
+     1036    4.173    0.004    8.603    0.008 D:\Image to 3D App\engine\i23d\uvpack.py:75(mask)
+        3    0.007    0.002    7.376    2.459 D:\Image to 3D App\engine\i23d\stages\uv.py:160(_cov)
+     4002    0.007    0.000    7.353    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_basic_backend.py:136(rfftn)
+     4002    0.032    0.000    7.026    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_pocketfft\basic.py:157(r2cn)
+     4002    6.157    0.002    6.157    0.002 {built-in method scipy.fft._pocketfft.pypocketfft.r2c}
+        2    0.006    0.003    5.114    2.557 D:\Image to 3D App\engine\i23d\uvq.py:184(overlapping_polygons)
+        1    0.021    0.021    4.587    4.587 D:\Image to 3D App\engine\i23d\uvq.py:140(uv_metrics)
+    96491    0.882    0.000    4.378    0.000 C:\i23d\venv\Lib\site-packages\numpy\lib\_function_base_impl.py:5050(meshgrid)
+     2001    0.004    0.000    3.986    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_basic_backend.py:147(irfftn)
+
+
+
+
+--- armchair / materials: 109.13 s, blender calls []
+         76966439 function calls (76964209 primitive calls) in 109.047 seconds
+
+   Ordered by: cumulative time
+   List reduced from 540 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.269    0.269  109.047  109.047 D:\Image to 3D App\engine\i23d\stages\materials.py:64(run)
+        1    0.001    0.001   77.979   77.979 D:\Image to 3D App\engine\i23d\project.py:141(fit_cameras)
+     1887    0.083    0.000   76.297    0.040 D:\Image to 3D App\engine\i23d\project.py:110(_iou)
+     1887   25.560    0.014   75.269    0.040 D:\Image to 3D App\engine\i23d\raster.py:89(silhouette)
+      348    0.014    0.000   57.416    0.165 D:\Image to 3D App\engine\i23d\project.py:166(joint)
+ 15169593   10.112    0.000   45.903    0.000 C:\i23d\venv\Lib\site-packages\PIL\ImageDraw.py:343(polygon)
+        6    0.000    0.000   45.018    7.503 C:\i23d\venv\Lib\site-packages\scipy\optimize\_minimize.py:54(minimize)
+        6    0.018    0.003   45.018    7.503 C:\i23d\venv\Lib\site-packages\scipy\optimize\_optimize.py:700(_minimize_neldermead)
+      526    0.005    0.000   44.988    0.086 C:\i23d\venv\Lib\site-packages\scipy\optimize\_optimize.py:555(function_wrapper)
+       12    0.000    0.000   24.676    2.056 C:\i23d\python312\Lib\threading.py:1117(join)
+       12    0.000    0.000   24.676    2.056 C:\i23d\python312\Lib\threading.py:1155(_wait_for_tstate_lock)
+    84/60    0.000    0.000   24.675    0.411 {method 'acquire' of '_thread.lock' objects}
+ 15169593   20.300    0.000   20.300    0.000 {method 'draw_polygon' of 'ImagingDraw' objects}
+ 15169593    9.012    0.000   15.491    0.000 C:\i23d\venv\Lib\site-packages\PIL\ImageDraw.py:136(_getink)
+      341    0.006    0.000   14.174    0.042 D:\Image to 3D App\engine\i23d\project.py:189(own)
+        4    0.701    0.175   11.118    2.779 D:\Image to 3D App\engine\i23d\texture.py:66(view_samples)
+        1    0.244    0.244    7.284    7.284 D:\Image to 3D App\engine\i23d\texture.py:126(fill_unseen)
+        4    0.002    0.001    6.334    1.584 D:\Image to 3D App\engine\i23d\project.py:119(_refine_2d)
+        9    5.533    0.615    5.940    0.660 D:\Image to 3D App\engine\i23d\raster.py:17(rasterize)
+       13    4.312    0.332    4.522    0.348 D:\Image to 3D App\engine\i23d\texture.py:27(bilinear)
+ 15171480    3.907    0.000    3.907    0.000 {method 'draw_ink' of 'ImagingDraw' objects}
+     3776    3.537    0.001    3.537    0.001 {method 'tolist' of 'numpy.ndarray' objects}
+        1    1.405    1.405    3.090    3.090 D:\Image to 3D App\engine\i23d\texture.py:158(delight)
+ 15241316    2.591    0.000    2.591    0.000 {built-in method builtins.isinstance}
+        1    0.647    0.647    2.413    2.413 D:\Image to 3D App\engine\i23d\texture.py:44(__init__)
+    10140    2.091    0.000    2.091    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+        7    0.210    0.030    2.039    0.291 C:\i23d\venv\Lib\site-packages\scipy\ndimage\_morphology.py:2435(distance_transform_edt)
+        3    0.290    0.097    1.947    0.649 D:\Image to 3D App\engine\i23d\texture.py:143(dilate)
+     3636    0.851    0.000    1.724    0.000 D:\Image to 3D App\engine\i23d\project.py:65(plane)
+        7    1.628    0.233    1.628    0.233 {built-in method scipy.ndimage._nd_image.euclidean_feature_transform}
+
+
+
+
+===== bucket: job_done 
+
+--- bucket / uv: 82.97 s, blender calls [['uv', 17.27]]
+         12296123 function calls (12296043 primitive calls) in 82.913 seconds
+
+   Ordered by: cumulative time
+   List reduced from 587 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.005    0.005   82.913   82.913 D:\Image to 3D App\engine\i23d\stages\uv.py:94(run)
+        2    0.004    0.002   61.029   30.515 D:\Image to 3D App\engine\i23d\stages\uv.py:63(_pack)
+        4    0.259    0.065   51.819   12.955 D:\Image to 3D App\engine\i23d\uvpack.py:135(pack)
+       32    2.084    0.065   50.246    1.570 D:\Image to 3D App\engine\i23d\uvpack.py:97(_place)
+     5864    1.059    0.000   36.327    0.006 C:\i23d\venv\Lib\site-packages\scipy\signal\_signaltools.py:591(fftconvolve)
+     5864    2.475    0.000   33.640    0.006 C:\i23d\venv\Lib\site-packages\scipy\signal\_signaltools.py:487(_freq_domain_conv)
+    17592    0.060    0.000   31.017    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_backend.py:19(__ua_function__)
+    17592    0.888    0.000   30.914    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_basic_backend.py:52(_execute_nD)
+    11728    0.019    0.000   20.073    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_basic_backend.py:136(rfftn)
+    11728    0.090    0.000   19.204    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_pocketfft\basic.py:157(r2cn)
+        1    0.000    0.000   17.272   17.272 D:\Image to 3D App\engine\i23d\blender\__init__.py:43(run)
+        1    0.000    0.000   17.270   17.270 C:\i23d\python312\Lib\subprocess.py:506(run)
+        1    0.000    0.000   17.260   17.260 C:\i23d\python312\Lib\subprocess.py:1165(communicate)
+        1    0.000    0.000   17.237   17.237 C:\i23d\python312\Lib\subprocess.py:1603(_communicate)
+        2    0.000    0.000   17.237    8.618 C:\i23d\python312\Lib\threading.py:1117(join)
+        2    0.000    0.000   17.237    8.618 C:\i23d\python312\Lib\threading.py:1155(_wait_for_tstate_lock)
+    14/10    0.000    0.000   17.237    1.724 {method 'acquire' of '_thread.lock' objects}
+      2/1    0.001    0.000   17.237   17.237 C:\i23d\python312\Lib\threading.py:1018(_bootstrap)
+      2/1    0.000    0.000   17.236   17.236 C:\i23d\python312\Lib\threading.py:1058(_bootstrap_inner)
+      2/1    0.000    0.000   17.236   17.236 C:\i23d\python312\Lib\threading.py:1001(run)
+      6/5    0.000    0.000   17.236    3.447 {method 'close' of '_io.TextIOWrapper' objects}
+      2/1    0.000    0.000   17.236   17.236 C:\i23d\python312\Lib\subprocess.py:1598(_readerthread)
+    11728   16.847    0.001   16.847    0.001 {built-in method scipy.fft._pocketfft.pypocketfft.r2c}
+       27    6.822    0.253   11.212    0.415 D:\Image to 3D App\engine\i23d\uvq.py:81(rasterise)
+     5864    0.012    0.000   10.872    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_basic_backend.py:147(irfftn)
+     5864    0.065    0.000   10.809    0.002 C:\i23d\venv\Lib\site-packages\scipy\fft\_pocketfft\basic.py:186(c2rn)
+     5864   10.482    0.002   10.482    0.002 {built-in method scipy.fft._pocketfft.pypocketfft.c2r}
+     3012    3.635    0.001    8.430    0.003 D:\Image to 3D App\engine\i23d\uvpack.py:75(mask)
+        6    0.251    0.042    7.016    1.169 D:\Image to 3D App\engine\i23d\uvq.py:184(overlapping_polygons)
+        4    0.005    0.001    4.374    1.094 D:\Image to 3D App\engine\i23d\stages\uv.py:160(_cov)
+
+
+
+
+--- bucket / materials: 47.57 s, blender calls []
+         35888423 function calls (35886409 primitive calls) in 47.511 seconds
+
+   Ordered by: cumulative time
+   List reduced from 540 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.133    0.133   47.511   47.511 D:\Image to 3D App\engine\i23d\stages\materials.py:64(run)
+        1    0.001    0.001   37.646   37.646 D:\Image to 3D App\engine\i23d\project.py:141(fit_cameras)
+     1915    0.057    0.000   36.596    0.019 D:\Image to 3D App\engine\i23d\project.py:110(_iou)
+     1915   11.781    0.006   35.738    0.019 D:\Image to 3D App\engine\i23d\raster.py:89(silhouette)
+      353    0.011    0.000   27.844    0.079 D:\Image to 3D App\engine\i23d\project.py:166(joint)
+  6966770    4.665    0.000   22.191    0.000 C:\i23d\venv\Lib\site-packages\PIL\ImageDraw.py:343(polygon)
+        6    0.000    0.000   22.164    3.694 C:\i23d\venv\Lib\site-packages\scipy\optimize\_minimize.py:54(minimize)
+        6    0.016    0.003   22.164    3.694 C:\i23d\venv\Lib\site-packages\scipy\optimize\_optimize.py:700(_minimize_neldermead)
+      556    0.004    0.000   22.136    0.040 C:\i23d\venv\Lib\site-packages\scipy\optimize\_optimize.py:555(function_wrapper)
+  6966770   10.299    0.000   10.299    0.000 {method 'draw_polygon' of 'ImagingDraw' objects}
+  6966770    4.165    0.000    7.228    0.000 C:\i23d\venv\Lib\site-packages\PIL\ImageDraw.py:136(_getink)
+      367    0.005    0.000    7.084    0.019 D:\Image to 3D App\engine\i23d\project.py:189(own)
+        4    0.236    0.059    5.420    1.355 D:\Image to 3D App\engine\i23d\texture.py:66(view_samples)
+        9    3.840    0.427    4.115    0.457 D:\Image to 3D App\engine\i23d\raster.py:17(rasterize)
+        4    0.001    0.000    2.674    0.668 D:\Image to 3D App\engine\i23d\project.py:119(_refine_2d)
+  6968685    1.876    0.000    1.876    0.000 {method 'draw_ink' of 'ImagingDraw' objects}
+     5747    1.561    0.000    1.561    0.000 {method 'tolist' of 'numpy.ndarray' objects}
+       13    1.182    0.091    1.233    0.095 D:\Image to 3D App\engine\i23d\texture.py:27(bilinear)
+  7039428    1.205    0.000    1.205    0.000 {built-in method builtins.isinstance}
+     3710    0.375    0.000    1.128    0.000 D:\Image to 3D App\engine\i23d\project.py:65(plane)
+    10430    0.974    0.000    0.974    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+     1783    0.014    0.000    0.967    0.001 D:\Image to 3D App\engine\i23d\project.py:161(cam)
+     1783    0.033    0.000    0.947    0.001 D:\Image to 3D App\engine\i23d\project.py:96(_place)
+        4    0.070    0.018    0.905    0.226 D:\Image to 3D App\engine\i23d\texture.py:187(render_texture)
+     1927    0.109    0.000    0.760    0.000 D:\Image to 3D App\engine\i23d\project.py:76(project)
+        1    0.355    0.355    0.757    0.757 D:\Image to 3D App\engine\i23d\texture.py:158(delight)
+        7    0.091    0.013    0.668    0.095 C:\i23d\venv\Lib\site-packages\scipy\ndimage\_morphology.py:2435(distance_transform_edt)
+     3710    0.047    0.000    0.659    0.000 D:\Image to 3D App\engine\i23d\project.py:51(basis)
+       12    0.000    0.000    0.628    0.052 C:\i23d\python312\Lib\threading.py:1117(join)
+    84/60    0.000    0.000    0.628    0.010 {method 'acquire' of '_thread.lock' objects}
+
+
+

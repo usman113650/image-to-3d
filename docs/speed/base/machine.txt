@@ -1,0 +1,10 @@
+﻿Weight folders on C: (Intel SSDSCKJF180A5L SSD, disk 1). D: is the TOSHIBA DT01ACA100 HDD (disk 0), which holds the page file.
+tencent/Hunyuan3D-2mv/hunyuan3d-dit-v2-mv-turbo     model.fp16.safetensors 4702 MB
+tencent/Hunyuan3D-2/hunyuan3d-vae-v2-0-turbo        model.fp16.safetensors  389 MB  (VAE used with 2mv)
+tencent/Hunyuan3D-2mini/hunyuan3d-dit-v2-mini-turbo model.fp16.safetensors 3646 MB
+tencent/Hunyuan3D-2mini/hunyuan3d-vae-v2-mini-turbo                         389 MB
+Page file: system-managed, D:\pagefile.sys, 43749 MB allocated, 10393 MB in use at idle, peak 22444 MB (2026-12-04).
+breakdown.json 2mv entry failed (worker crash 0xC0000005 in c10.dll during load); a rerun of the same load steps gave:
+{"import_torch": 3.77, "cuda_init": 0.14, "import_hy3dgen": 10.71, "from_pretrained": 42.59, "flashvdm": 3.58, "to_fp32": 0.59, "dit_to_gpu": 13.2}
+base_B_partial_rows.jsonl: rows of the 2026-12-04 18:05 run (old code); from 18:52 a second run overlapped it, so those later rows are not clean.
+mem1/mem2: drill, cold, B_few_photos; mem1 = 9c8e827 (old loader), mem2 = 7051fda. Orphan worker PID 4872 (14.7 GB private) was alive in both.

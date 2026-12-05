@@ -10,6 +10,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from . import resources as R
+
 HERE = Path(__file__).parent / "gltf_validator"
 DEFAULT = r"C:\Program Files\nodejs\node.exe"
 
@@ -27,7 +29,7 @@ def validate(files: list[Path], out: Path, timeout: int = 600) -> dict:
     if node is None:
         raise RuntimeError("Node.js isn't installed (or I23D_NODE points nowhere)")
     p = subprocess.run([node, str(HERE / "validate.js"), str(out), *map(str, files)], capture_output=True,
-                       text=True, timeout=timeout)
+                       text=True, timeout=timeout, **R.popen_kwargs())
     if p.returncode != 0 or not out.exists():
         raise RuntimeError(f"the glTF validator failed: {(p.stderr or p.stdout).strip()[-400:]}")
     return json.loads(out.read_text(encoding="utf-8"))

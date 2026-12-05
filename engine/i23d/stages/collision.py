@@ -30,6 +30,12 @@ class CollisionParams(Params):
     max_hull_verts: int = 64
     near_pct: float = 1.0  # a surface point within this (% of the diagonal) of a piece counts as covered
     method: str = "coacd"  # "coacd" or "hull" (one convex hull)
+    # CoACD's search effort. Its defaults (150 iterations, 20 nodes, depth 3, resolution 2000) took 82 s a mesh
+    # on the PC; these took 35 s with the same coverage (100 % on all 10 regression meshes, docs/speed/).
+    mcts_iterations: int = 60
+    mcts_nodes: int = 10
+    mcts_max_depth: int = 2
+    resolution: int = 1000
 
 
 def _decompose(m: trimesh.Trimesh, p: CollisionParams, max_hulls: int):
@@ -38,7 +44,8 @@ def _decompose(m: trimesh.Trimesh, p: CollisionParams, max_hulls: int):
     coacd.set_log_level("error")
     parts = coacd.run_coacd(coacd.Mesh(np.asarray(m.vertices), np.asarray(m.faces)), threshold=p.concavity,
                             max_convex_hull=max_hulls, preprocess_mode="auto", merge=True, decimate=False,
-                            seed=0)
+                            mcts_iterations=p.mcts_iterations, mcts_nodes=p.mcts_nodes,
+                            mcts_max_depth=p.mcts_max_depth, resolution=p.resolution, seed=0)
     return [trimesh.Trimesh(v, f, process=True) for v, f in parts]
 
 

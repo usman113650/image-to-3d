@@ -1,0 +1,12 @@
+﻿| asset | ok | unloaded | free_ram_gb at gen | min free MB | peak commit MB | peak pages/s | mean pages/s | mean CPU % | peak GPU MB | probe max ms | probes >500 ms |
+|-|-|-|-|-|-|-|-|-|-|-|-|
+| drill | True | True | 3.4 | 2824 | 25657 | 81933 | 3976 | 15 | 6270 | 185 | 0 |
+| hammer | True | True | 3.7 | 2692 | 25980 | 81809 | 6450 | 14 | 6246 | 185 | 0 |
+| tv | True | True | 3.3 | 3147 | 23812 | 81742 | 2723 | 15 | 6244 | 12 | 0 |
+| vase | True | True | 3.7 | 3475 | 23889 | 81668 | 4545 | 15 | 6244 | 121 | 0 |
+| watering_can | True | True | 3.5 | 3522 | 24709 | 81857 | 3336 | 14 | 6244 | 10 | 0 |
+| bucket | True | True | 3.5 | 2897 | 25793 | 81848 | 3246 | 13 | 6244 | 22 | 0 |
+| bust | True | True | 3.7 | 3501 | 24555 | 82145 | 3113 | 14 | 6244 | 14 | 0 |
+| school_chair | True | True | 3.5 | 3773 | 23454 | 83381 | 2601 | 13 | 6244 | 15 | 0 |
+| armchair | True | True | 3.5 | 3142 | 25342 | 81854 | 2218 | 15 | 6244 | 8 | 0 |
+| apple | True | True | 3.6 | 3719 | 23945 | 81778 | 2765 | 14 | 6244 | 9 | 0 |

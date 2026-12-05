@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
+from . import resources as R
 from .quality import read_obj, write_obj
 
 TOOLS = Path(os.environ.get("I23D_TOOLS", r"C:\i23d\tools"))
@@ -124,7 +125,7 @@ def autoremesh(cleaned: Cleaned, target_quads: int, work: Path, exe: str, tolera
         out = work / f"out{i}.obj"
         cmd = [exe, "-i", str(src), "-o", str(out), "--target-quads", str(int(knob))]
         try:
-            p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+            p = subprocess.run(cmd, capture_output=True, **R.popen_kwargs(), text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             raise RemeshError(f"AutoRemesher took longer than {timeout} s") from None
         (work / f"log{i}.txt").write_text(p.stdout + p.stderr, encoding="utf-8", errors="replace")

@@ -196,8 +196,9 @@ class Engine:
             else:
                 from .worker import Worker
 
-                if self._worker is None:
-                    self._worker = Worker()
+                with self._lock:
+                    if self._worker is None:
+                        self._worker = Worker()
                 for ev in self._worker.run(job):
                     run.events.append(ev)
                     last = ev
@@ -229,6 +230,36 @@ class Engine:
             return "stopping after the current step"
         self._worker.kill()  # model inference can't be interrupted; the next run starts a fresh worker
         return "stopped"
+
+    def live_dir(self, pid: str, stage: str) -> Path | None:
+        """The folder of `stage` from the project's latest run, once that stage is done, even mid-run."""
+        run = self.last.get(pid)
+        if run is None:
+            return None
+        for ev in reversed(list(run.events)):
+            if ev.get("type") == "stage_done" and ev.get("stage") == stage and ev.get("dir"):
+                return Path(ev["dir"])
+        return None
+
+    def warm(self, n_views: int | None = None, generator: str = "auto") -> str | None:
+        """Start loading the shape model that a run with n_views images will use (None: the multi-view default),
+        so the first run doesn't wait for it. Off in-process (tests) and with I23D_PRELOAD=0."""
+        if self.in_process or os.environ.get("I23D_PRELOAD", "1") == "0":
+            return None
+        from . import generators as G
+
+        key = G.choose(generator, n_views if n_views is not None else 4)
+        if key not in G.available() or not G.available()[key].needs_gpu:
+            return None
+        with self._lock:
+            if self.busy():
+                return None  # the run loads what it needs
+            if self._worker is None:
+                from .worker import Worker
+
+                self._worker = Worker()
+            self._worker.preload(key)
+        return key
 
     def close(self) -> None:
         if self._worker is not None:
@@ -321,6 +352,7 @@ def create_app(home: Path | None = None, ui_dir: Path | None = None, in_process:
 
     @asynccontextmanager
     async def lifespan(app):
+        eng.warm()  # most runs use the multi-view model; adding images switches if they need the other one
         yield
         eng.close()
 
@@ -402,6 +434,7 @@ def create_app(home: Path | None = None, ui_dir: Path | None = None, in_process:
             raise
         p = Project(id=pid, name=nm, created=time.time(), images=imgs)
         eng.save(p)
+        eng.warm(len(imgs), p.settings.generator)
         return p.model_dump()
 
     @app.get("/api/projects/{pid}")
@@ -429,6 +462,7 @@ def create_app(home: Path | None = None, ui_dir: Path | None = None, in_process:
             raise HTTPException(409, "this project is running")
         p.images = await _store_images(eng.root(pid), files, views)
         eng.save(p)
+        eng.warm(len(p.images), p.settings.generator)
         return p.model_dump()
 
     @app.post("/api/projects/{pid}/run")
@@ -487,11 +521,13 @@ def create_app(home: Path | None = None, ui_dir: Path | None = None, in_process:
         if stage in ("inputs", "out"):
             d = root / stage
         else:
-            rep = _report(root)
-            s = (rep or {}).get("stages", {}).get(stage)
-            if not s:
-                raise HTTPException(404, "no such stage result")
-            d = Path(s["dir"])
+            d = eng.live_dir(pid, stage)  # a stage the current run already finished (the shape preview)
+            if d is None:
+                rep = _report(root)
+                s = (rep or {}).get("stages", {}).get(stage)
+                if not s:
+                    raise HTTPException(404, "no such stage result")
+                d = Path(s["dir"])
         f = (d / name).resolve()
         if f.parent != d.resolve() or not f.is_file():
             raise HTTPException(404, "no such file")

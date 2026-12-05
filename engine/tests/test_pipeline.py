@@ -142,3 +142,18 @@ def test_bug_in_a_stage_keeps_trace_and_cleans_tmp(views, home):
     last = pipe.run(Job(images=views))
     assert last["type"] == "job_failed" and "kaboom" in last["error"] and "trace" in last
     assert not list((home / "cache" / "boom").glob("*"))
+
+
+@pytest.mark.parametrize("free", [0.5, 64.0])
+def test_generate_drops_the_model_when_ram_is_low(views, home, monkeypatch, free):
+    from i23d import generators as G
+    from i23d import resources
+
+    monkeypatch.setattr(resources, "free_ram_gb", lambda: free)
+    job = Job(images=views, size="50 cm wide", params={"generate": {"model": "placeholder"}}, stop_after="generate")
+    ev = Pipeline().run(job)
+    assert ev["type"] == "job_done", ev
+    rep = json.loads((job.out_dir() / "report.json").read_text())["stages"]["generate"]["metrics"]
+    assert rep.get("model_unloaded", False) is (free < 8)
+    assert (G.loaded_key() is None) is (free < 8)
+    G.unload()

@@ -28,5 +28,5 @@ i23d app                                                      # or: npm run dev 
 
 **Current number.** On the PC (2026-12-04) the whole flow ran in the browser with no console errors:
 armchair, 4 photos, 738 s wall time; bust, 1 photo, 375 s. Model loading is about 60 % of the generate
-stage, and collision is the next slowest (143 s on the armchair), both M9 targets. Screens: `docs/app/armchair/`,
+stage, and collision is the next slowest (143 s on the armchair), both M9 targets; M9 brought the mean to 264 s per asset ([speed](speed.md)). Screens: `docs/app/armchair/`,
 `docs/app/bust/` (made by `ui/scripts/screens.cjs`).
