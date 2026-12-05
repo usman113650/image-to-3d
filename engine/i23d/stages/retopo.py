@@ -21,13 +21,13 @@ class RetopoParams(Params):
     target_quads: int | None = None  # set to override the budget
     tolerance: float = 0.15  # accepted miss of the budget before retrying
     fit_p99_pct: float = 0.75  # if the quads stray further than this, raise the budget (shape over budget)
-    max_raises: int = 3  # each raise multiplies the budget by 1.6, up to the platform's cap
+    max_raises: int = 5  # each raise multiplies the budget by 1.6, up to the platform's cap
 
 
 class Retopo(Stage):
     id = "retopo"
     title = "Quad retopology"
-    version = 2
+    version = 3
     Params = RetopoParams
     needs = ("scale",)
     gates = {"quad_pct": (">=", 98.0), "irregular_pct": ("<=", 10.0), "dist_p99_pct": ("<=", 0.75)}  # M4 gate
@@ -49,6 +49,7 @@ class Retopo(Stage):
         cap = B.QUAD_CAP[p.platform]
         t0 = time.perf_counter()
         rounds = []
+        best = None  # (p99, round, rm, sc, target): a raise can collapse (AutoRemesher fails at some counts), so keep the best
         # The size budget is where we start. Thin or detailed objects (a hammer: a small head on a long handle)
         # can't keep their shape at it, so the budget is raised until the quads fit the high-poly, up to the cap.
         # A target set by hand is kept as it is.
@@ -62,15 +63,21 @@ class Retopo(Stage):
             ctx.check_cancelled()
             sc = Q.score((rm.verts, rm.faces), cl.reference, surf, ref_euler=ref_euler, n=100_000)
             rounds.append({"target": target, "faces": sc["faces"], "dist_p99_pct": sc["dist_p99_pct"]})
+            if best is None or sc["dist_p99_pct"] < best[0]:
+                best = (sc["dist_p99_pct"], r, rm, sc, target)
             if sc["dist_p99_pct"] <= p.fit_p99_pct or target >= cap:
                 break
+            # Stop when more quads stop helping: two rounds in a row with no gain on the best fit.
+            if r - best[1] >= 2:
+                break
             target = min(cap, round(target * 1.6))
+        _, best_r, rm, sc, target = best
         seconds = round(time.perf_counter() - t0, 2)
         Q.write_obj(ctx.dir / "quads.obj", rm.verts, rm.faces)
         cl.reference.export(str(ctx.dir / "highpoly.ply"))
 
         warns = [Warn("cleanup", n) for n in cl.notes if n.startswith("pymeshlab")]
-        if len(rounds) > 1:
+        if best_r > 0:
             warns.append(Warn("budget_raised", f"the size budget of {rounds[0]['target']:,} quads left the shape "
                               f"{rounds[0]['dist_p99_pct']:.2f} % off, so it was raised to {target:,}",
                               "set retopo.target_quads to force a count"))
@@ -95,7 +102,7 @@ class Retopo(Stage):
             "irregular_pct": sc["irregular_pct"], "sj_bad_pct": sc["sj_bad_pct"],
             "dist_p99_pct": sc["dist_p99_pct"], "hausdorff_pct": sc["hausdorff_pct"],
             "dist_mean_pct": sc["dist_mean_pct"], "edge_mm": round(bud.edge_m * 1000, 2),
-            "remesh_s": seconds, "tries": len(rm.tries), "budget_quads": bud.quads, "raises": len(rounds) - 1,
+            "remesh_s": seconds, "tries": len(rm.tries), "budget_quads": bud.quads, "raises": len(rounds) - 1, "kept_round": best_r,
         }
         data = {"budget": {"quads": bud.quads, "edge_m": bud.edge_m, "capped": bud.capped,
                            "platform": p.platform, "kind": p.kind}, "tries": rm.tries, "rounds": rounds,
