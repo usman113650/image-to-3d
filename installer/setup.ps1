@@ -91,6 +91,18 @@ if (Test-Path $Py) {
     }
 }
 
+# 4b. Native app window: pywebview on Microsoft's WebView2 runtime (part of Windows 11, even without Edge)
+if (Test-Path $Py) {
+    $wv = & $Py -c "import webview; print('ok')" 2>$null
+    $rt = Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue
+    if (-not $rt) { $rt = Get-ItemProperty "HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue }
+    Say ([bool]$rt) "WebView2 runtime" ($(if ($rt) { $rt.pv } else { "not found: the app opens in a browser instead" }))
+    Say ($wv -eq "ok") "App window (pywebview)" ""
+    if ($wv -ne "ok" -and $uv -and (Ask "Install pywebview for the app's own window (about 5 MB)?")) {
+        & $uv pip install --python $Py -c "$Root\constraints.txt" pywebview
+    }
+}
+
 # 5. Hunyuan3D-2 code (shape models' code; Tencent Hunyuan Community Licence)
 $hyOk = Test-Path "$Third\Hunyuan3D-2\hy3dgen"
 Say $hyOk "Hunyuan3D-2 code" "$Third\Hunyuan3D-2"
@@ -147,10 +159,10 @@ $ar = Get-ChildItem "$Tools\autoremesher" -Recurse -Filter "autoremesher*.exe" -
 Say ([bool]$ar) "AutoRemesher" ($(if ($ar) { $ar.FullName } else { "$Tools\autoremesher" }))
 if (-not $ar) {
     $missing += "autoremesher"
-    if (Ask "Download AutoRemesher 1.2 (about 30 MB, GitHub)?") {
+    if (Ask "Download AutoRemesher 1.2.0 (about 30 MB, GitHub, MIT)?") {
         New-Item -ItemType Directory -Force "$Tools\autoremesher" | Out-Null
         $zip = "$env:TEMP\autoremesher.zip"
-        Invoke-WebRequest "https://github.com/huxingyi/autoremesher/releases/download/1.0.0-beta.2/autoremesher-1.0.0-beta.2-windows-x64.zip" -OutFile $zip
+        Invoke-WebRequest "https://github.com/huxingyi/autoremesher/releases/download/1.2.0/autoremesher-1.2.0-win32-x86_64.zip" -OutFile $zip
         Expand-Archive $zip -DestinationPath "$Tools\autoremesher" -Force
     }
 }

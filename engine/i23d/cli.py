@@ -118,27 +118,57 @@ def _app_running(url: str) -> bool:
         return False
 
 
-def find_edge() -> str | None:
-    """Microsoft Edge, which every Windows 10/11 PC has; its --app mode gives a plain window with no browser bar."""
+# Chromium browsers that have an --app mode (a plain window with no browser bar), most likely first
+APP_BROWSERS = [("Microsoft", "Edge", "msedge.exe"), ("Google", "Chrome", "chrome.exe"),
+                ("BraveSoftware", "Brave-Browser", "brave.exe"), ("Vivaldi", None, "vivaldi.exe"),
+                ("Chromium", None, "chrome.exe")]
+
+
+def find_app_browser() -> str | None:
+    """Edge, Chrome, Brave, Vivaldi or Chromium, wherever Windows installs them (I23D_BROWSER overrides)."""
     import shutil
 
-    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
-        if base:
-            p = Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
+    env = os.environ.get("I23D_BROWSER")
+    if env:
+        return env if Path(env).exists() else None
+    bases = [os.environ.get(k) for k in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    for vendor, product, exe in APP_BROWSERS:
+        for base in filter(None, bases):
+            p = Path(base, vendor, *([product] if product else []), "Application", exe)
             if p.exists():
                 return str(p)
-    return shutil.which("msedge") or shutil.which("microsoft-edge")
+    for name in ("msedge", "chrome", "brave", "chromium", "chromium-browser", "google-chrome"):
+        if shutil.which(name):
+            return shutil.which(name)
+    return None
+
+
+def native_window(url: str) -> bool:
+    """A native window through pywebview (BSD) on Microsoft's WebView2 runtime, which Windows 11 ships even
+    where the Edge browser was removed. Blocks until the window is closed. False if either is missing."""
+    try:
+        import webview
+    except ImportError:
+        return False
+    try:
+        webview.create_window("Image to 3D", url, width=1440, height=920, min_size=(1000, 700))
+        webview.start(gui="edgechromium" if sys.platform == "win32" else None, private_mode=False)
+        return True
+    except Exception as e:  # no WebView2 runtime (pywebview would fall back to the old IE engine): don't use it
+        print(f"native window unavailable ({type(e).__name__}: {e}); trying a browser window", flush=True)
+        return False
 
 
 def open_window(url: str, profile: Path) -> "subprocess.Popen | None":
-    """The app in its own window (Edge app mode, own profile, so the process lives as long as the window)."""
+    """The app in its own window (a Chromium browser's app mode with its own profile, so the process lives as
+    long as the window). None when no such browser is installed."""
     import subprocess
 
-    edge = find_edge()
-    if edge is None:
+    exe = find_app_browser()
+    if exe is None:
         return None
     profile.mkdir(parents=True, exist_ok=True)
-    return subprocess.Popen([edge, f"--app={url}", f"--user-data-dir={profile}", "--no-first-run",
+    return subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={profile}", "--no-first-run",
                              "--no-default-browser-check", "--window-size=1440,920"])
 
 
@@ -172,8 +202,12 @@ def cmd_app(a) -> int:
             time.sleep(0.1)
         if not t.is_alive():
             return 1
+        if native_window(url):  # pywebview on WebView2: returns when the window is closed
+            server.should_exit = True
+            t.join(timeout=30)
+            return 0
         win = open_window(url, profile)
-        if win is None:  # no Edge: the default browser, and the server runs until this process is ended
+        if win is None:  # no Chromium browser: the default one, and the server runs until this process ends
             import webbrowser
 
             webbrowser.open(url)
@@ -181,7 +215,7 @@ def cmd_app(a) -> int:
             return 0
         started = time.monotonic()
         win.wait()
-        if time.monotonic() - started < 3:  # Edge handed the window to a process we don't own: wait for the port
+        if time.monotonic() - started < 3:  # the browser handed the window to a process we don't own
             while _app_window_open(profile):
                 time.sleep(2)
         server.should_exit = True  # window closed: stop the server; the worker exits with its parent
@@ -199,12 +233,12 @@ def cmd_app(a) -> int:
 
 
 def _app_window_open(profile: Path) -> bool:
-    """Whether an Edge process still uses the app's own profile (its lock file stays while one does)."""
+    """Whether a browser process still uses the app's own profile (Chromium keeps its lock file open meanwhile)."""
     lock = profile / "lockfile"
     if not lock.exists():
         return False
     try:
-        lock.unlink()  # Edge holds it open while running, so deleting fails then
+        lock.unlink()  # the browser holds it open while running, so deleting fails then
         return False
     except OSError:
         return True
@@ -234,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
     ap_app.add_argument("--no-browser", action="store_true", help="don't open the browser")
     ap_app.add_argument("--in-process", action="store_true", help="no worker process (debugging)")
     ap_app.add_argument("--window", action="store_true",
-                        help="open in its own window (Edge app mode) and stop when it is closed")
+                        help="open in its own window (Edge/Chrome app mode) and stop when it is closed")
     ap_app.set_defaults(fn=cmd_app)
     a = ap.parse_args(argv)
     return a.fn(a)
