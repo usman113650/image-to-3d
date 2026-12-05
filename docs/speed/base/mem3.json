@@ -1,0 +1,68 @@
+{
+ "rows": [
+  {
+   "asset": "drill",
+   "stages": {
+    "ingest": 0.77,
+    "prepare": 6.36,
+    "generate": 84.83,
+    "scale": 0.67,
+    "retopo": 29.81,
+    "uv": 29.3,
+    "bake": 9.77,
+    "materials": 13.18,
+    "lods": 4.74,
+    "collision": 106.0,
+    "export": 10.27
+   },
+   "blender": {
+    "ingest": [],
+    "prepare": [],
+    "generate": [],
+    "scale": [],
+    "retopo": [],
+    "uv": [
+     [
+      "uv",
+      17.72
+     ]
+    ],
+    "bake": [
+     [
+      "bake",
+      9.15
+     ]
+    ],
+    "materials": [],
+    "lods": [
+     [
+      "lods",
+      1.32
+     ]
+    ],
+    "collision": [],
+    "export": [
+     [
+      "tangents",
+      1.39
+     ],
+     [
+      "fbx",
+      1.59
+     ],
+     [
+      "check",
+      6.22
+     ]
+    ]
+   },
+   "load_s": 11.9,
+   "generate_s": 71.8,
+   "free_ram_gb": 4.0,
+   "model_unloaded": true,
+   "total_s": 300.1,
+   "ok": true,
+   "error": null
+  }
+ ]
+}
