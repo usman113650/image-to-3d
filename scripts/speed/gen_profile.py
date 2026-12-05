@@ -7,6 +7,8 @@ Per asset (regression set, prepared images from the engine's prepare stage):
      from the GPU), diffusion steps, VAE forward, volume decoding, surface extraction, mesh export.
   2. The diffusion latents decoded again at lower octree resolutions (256, 192, 128): seconds, and the mesh's
      Chamfer distance to the full-resolution mesh (% of its diagonal; same frame, no alignment).
+  3. The denoiser's guess of the finished latents after each step, decoded at 192, against the full mesh: how
+     early a usable preview exists.
 That says whether a shape preview can come from a cheap decode of the same latents, before the full decode.
 """
 from __future__ import annotations
@@ -117,18 +119,35 @@ def main() -> int:
     out = {"model": key, "load_s": load_s, "assets": {}}
     for asset, vs in views.items():
         tm = Timers()
+        saved = {id(o): (o, dict(o.__dict__)) for o in (p, p.model, p.vae, p.conditioner, p.scheduler)}
         tm.wrap(p, "encode_cond", "encode_cond_with_moves")
+        tm.wrap(p.conditioner, "forward", "cond_forward")
+        tm.wrap(p.conditioner, "to", "cond_moves")
+        tm.wrap(p.model, "to", "dit_moves")
+        tm.wrap(p.vae, "to", "vae_moves")
         tm.wrap(p.model, "forward", "dit_forward")
         tm.wrap(p, "_export", "export_with_moves")
         tm.wrap(p.vae, "forward", "vae_forward")
         vd = tm.replace(p.vae, "volume_decoder", "volume_decoding")
         se = tm.replace(p.vae, "surface_extractor", "surface_extraction")
+        # the denoiser's own guess of the finished latents after each step (flow matching: x1 = x + (1 - s) v)
+        x0 = []
+        step = p.scheduler.step
+
+        def capture(model_output, timestep, sample, *a, **k):
+            i = p.scheduler.step_index if p.scheduler.step_index is not None else 0
+            sig = p.scheduler.sigmas_[i] if hasattr(p.scheduler, "sigmas_") else p.scheduler.sigmas[i]
+            x0.append((sample + (1 - sig) * model_output).detach().clone())
+            return step(model_output, timestep, sample, *a, **k)
+
+        p.scheduler.step = capture
         s = gen.settings(G.Hints())
         torch.cuda.synchronize()
         t = time.perf_counter()
         latents = p(image=gen._image_arg(vs), generator=torch.manual_seed(0), output_type="latent", **s)
         sample_s = round(time.perf_counter() - t, 2)
         sample_parts = dict(tm.t)
+        dit_calls = len(x0)
         meshes, decode, decode_parts = {}, {}, {}
         for r in [s["octree_resolution"]] + [int(x) for x in a.res.split(",")]:
             tm.t = {}
@@ -138,20 +157,25 @@ def main() -> int:
             decode[r] = round(time.perf_counter() - t, 2)
             decode_parts[r] = tm.t
             meshes[r] = m
+        full = meshes[s["octree_resolution"]]
+        early = {}
+        for k, z in enumerate(x0[:-1], start=1):  # after step k of n: decode the guess at 192
+            m = p._export(z.clone(), "trimesh", 1.01, 0.0, s["num_chunks"], 192, None, enable_pbar=False)[0]
+            early[f"after_step_{k}"] = chamfer_pct(m, full)
+        for obj, d in saved.values():  # undo every wrapper (the engine's own patches included)
+            obj.__dict__.clear()
+            obj.__dict__.update(d)
+        p.vae.volume_decoder, p.vae.surface_extractor = vd, se
         gen._off_gpu(p.model)
         torch.cuda.empty_cache()
-        full = meshes[s["octree_resolution"]]
-        row = {"sample_s_until_latents": sample_s, "sample_parts_s": sample_parts, "decode_s": decode,
-               "decode_parts_s": decode_parts,
+        row = {"sample_s_until_latents": sample_s, "sample_parts_s": sample_parts, "steps": dit_calls,
+               "decode_s": decode, "decode_parts_s": decode_parts,
                "faces": {r: len(m.faces) for r, m in meshes.items()},
                "chamfer_to_full_pct": {r: chamfer_pct(m, full) for r, m in meshes.items()
-                                       if r != s["octree_resolution"]}}
+                                       if r != s["octree_resolution"]},
+               "early_guess_192_chamfer_to_full_pct": early}
         out["assets"][asset] = row
         print(asset, json.dumps(row), flush=True)
-        # undo the wrappers for the next asset
-        for obj, name in ((p, "encode_cond"), (p.model, "forward"), (p, "_export"), (p.vae, "forward")):
-            obj.__dict__.pop(name, None)
-        p.vae.volume_decoder, p.vae.surface_extractor = vd, se
     if a.json:
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
         Path(a.json).write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")

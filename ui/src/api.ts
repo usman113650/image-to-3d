@@ -82,7 +82,7 @@ export interface Result {
 }
 
 export interface EngineEvent {
-  type: "job_start" | "stage_start" | "progress" | "stage_done" | "job_done" | "job_failed";
+  type: "job_start" | "stage_start" | "progress" | "preview" | "stage_done" | "job_done" | "job_failed";
   stage?: string | null;
   stages?: string[];
   index?: number;

@@ -38,4 +38,6 @@ class Placeholder(Generator):
         m = trimesh.creation.icosphere(subdivisions=self.settings(hints)["subdivisions"], radius=0.5)
         s = np.array([w, h, d]) / max(w, h, d)  # normalised like a model's output: longest side 1
         m.apply_scale(s)
+        if hints.extra.get("on_preview"):  # like the real models: a rough shape first
+            hints.extra["on_preview"](trimesh.creation.icosphere(subdivisions=1, radius=0.5))
         return m

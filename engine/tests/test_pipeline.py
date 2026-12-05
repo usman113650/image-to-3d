@@ -1,3 +1,4 @@
+from pathlib import Path
 import json
 
 import numpy as np
@@ -157,3 +158,15 @@ def test_generate_drops_the_model_when_ram_is_low(views, home, monkeypatch, free
     assert rep.get("model_unloaded", False) is (free < 8)
     assert (G.loaded_key() is None) is (free < 8)
     G.unload()
+
+
+def test_generate_sends_a_rough_preview_outside_the_stage_folder(views, home):
+    job = Job(images=views, size="50 cm wide", params={"generate": {"model": "placeholder"}}, stop_after="generate")
+    last, ev = run(job)
+    assert last["type"] == "job_done"
+    pv = [e for e in ev if e["type"] == "preview"]
+    assert len(pv) == 1 and pv[0]["stage"] == "generate"
+    f = Path(pv[0]["file"])
+    assert f.is_file() and f.suffix == ".glb"
+    done = next(e for e in ev if e["type"] == "stage_done" and e["stage"] == "generate")
+    assert Path(done["dir"]) not in f.parents
