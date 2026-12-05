@@ -53,10 +53,28 @@ def errors(d: Path) -> dict | None:
             for s, (a, b) in out.items()}
 
 
+def diff_image(d: Path, out: Path) -> None:
+    """Per view: high-poly, low + map, and |difference| x4 (white = 25 % grey or more), side by side."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tiles = []
+    i = 0
+    while (d / f"render_{i}_high.png").exists():
+        gh, mh = grey(d / f"render_{i}_high.png")
+        gm, ml = grey(d / f"render_{i}_lowmap.png")
+        m = mh & ml
+        diff = np.where(m, np.clip(np.abs(gm - gh) * 4, 0, 1), 0)
+        row = np.concatenate([gh * mh, gm * ml, diff], 1)
+        tiles.append((row * 255).astype(np.uint8))
+        i += 1
+    Image.fromarray(np.concatenate(tiles, 0)).save(out, quality=88)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("rows", nargs="+")
     ap.add_argument("--json", default=None)
+    ap.add_argument("--diff", default=None, help="folder: write a difference image for these assets (--assets)")
+    ap.add_argument("--assets", default="", help="comma list of assets for --diff")
     a = ap.parse_args()
     res = {}
     print("| set | asset | " + " | ".join(f"sigma {s}: map (no map)" for s in SIGMAS) + " |")
@@ -69,6 +87,8 @@ def main() -> int:
             if e is None:
                 continue
             res[f"{Path(f).parent.name}/{r['asset']}"] = e
+            if a.diff and r["asset"] in a.assets.split(","):
+                diff_image(Path(r["bake_dir"]), Path(a.diff) / f"{r['asset']}_diff.jpg")
             print(f"| {Path(f).parent.name} | {r['asset']} | "
                   + " | ".join(f"{e[str(s)]['err']} ({e[str(s)]['err_nomap']})" for s in SIGMAS) + " |", flush=True)
     if a.json:
