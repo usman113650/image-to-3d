@@ -4,6 +4,7 @@ Events are plain JSON dicts, so they can cross from the worker process and later
   {"type": "job_start", "stages": [...]}
   {"type": "stage_start", "stage", "index", "total"}
   {"type": "progress", "stage", "fraction", "message"}
+  {"type": "preview", "stage", "file", "message"}           an early rough result (the shape, before it's final)
   {"type": "stage_done", "stage", "cached", "seconds", "metrics", "warnings", "dir"}
   {"type": "job_done", "out", "files", "report"}
   {"type": "job_failed", "stage", "error", "fix"}
@@ -95,7 +96,9 @@ class Pipeline:
                     ctx = Context(job, tmp, {n: done[n] for n in stage.needs},
                                   progress=lambda f, m, sid=stage.id: emit(
                                       {"type": "progress", "stage": sid, "fraction": f, "message": m}),
-                                  cancelled=cancelled)
+                                  cancelled=cancelled,
+                                  preview=lambda path, m, sid=stage.id: emit(
+                                      {"type": "preview", "stage": sid, "file": str(path), "message": m}))
                     ctx.check_cancelled()
                     result = stage.run(ctx, params)
                     d = cache.commit(stage.id, key, tmp, result)
