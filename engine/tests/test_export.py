@@ -145,3 +145,13 @@ def test_split_folds_gives_knife_edge_corners_their_own_normal():
     assert ((fn[:, None, :] * pc.normals[t]).sum(2) > 0).all()  # every corner agrees with its face
     assert np.allclose(pc.verts[t], V[tri])  # same geometry
     assert pc.split_folds() == 0
+
+
+def test_split_folds_never_writes_a_zero_normal():
+    # a vertex whose out-of-line faces cancel: two triangles meeting it from opposite sides, both against its normal
+    V = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]], np.float64)
+    tri = np.array([[0, 1, 2], [0, 3, 4]])  # both face +z
+    N = np.array([[0, 0, -1]] + [[0, 0, 1]] * 4, np.float64)  # vertex 0 points the other way
+    pc = Piece("lod", V, np.full(2, 3, np.int32), tri.ravel(), np.zeros((6, 2)), N)
+    pc.split_folds()
+    assert (np.abs(np.linalg.norm(pc.normals, axis=1) - 1) < 1e-5).all()

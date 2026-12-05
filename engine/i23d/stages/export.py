@@ -132,6 +132,16 @@ class Piece:
         bad = (corner_f * n[corner_v]).sum(1) <= 0
         if not bad.any():
             return 0
+        def unit(faces, fallback):
+            """Normalised sum of these faces' normals; if they cancel, the largest face's; else fallback."""
+            s = faces.sum(0)
+            ln = np.linalg.norm(s)
+            if ln > 1e-12 * max(float(np.abs(faces).max(initial=0.0)), 1e-30):
+                return s / ln
+            big = faces[np.argmax(np.linalg.norm(faces, axis=1))] if len(faces) else np.zeros(3)
+            lb = np.linalg.norm(big)
+            return big / lb if lb > 0 else fallback
+
         verts, normals, corners = list(self.verts), [*n], corner_v.copy()
         split = np.unique(corner_v[bad])
         for v in split:
@@ -140,12 +150,10 @@ class Piece:
             keep = mine & ~bad
             new = len(verts)
             verts.append(self.verts[v])
-            s_out = corner_f[out].sum(0)
-            normals.append(s_out / max(np.linalg.norm(s_out), 1e-30))
+            normals.append(unit(corner_f[out], -n[v]))
             corners[out] = new
             if keep.any():
-                s_in = corner_f[keep].sum(0)
-                normals[v] = s_in / max(np.linalg.norm(s_in), 1e-30)
+                normals[v] = unit(corner_f[keep], n[v])
         self.verts = np.asarray(verts, np.float64)
         self.normals = np.asarray(normals, np.float32)
         self.corners = corners.astype(self.corners.dtype)
@@ -218,7 +226,7 @@ def write_obj(path, pc: Piece, mtl: str | None, obj_name: str | None = None, off
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 8  # 8: LOD vertices split at folds (M10)
+    version = 9  # 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
@@ -495,11 +503,13 @@ def compare(name, fmt, pieces, textured, dump_path, rec, diag, p: ExportParams) 
         row["normal_dot_p1"] = round(float(np.percentile(dots, 1)), 4)
         if row["normal_dot_p1"] < p.min_normal_dot:
             prob.append(f"normals differ (1st percentile dot {row['normal_dot_p1']})")
-        # winding: each polygon's geometric normal agrees with its corner normals
+        # winding: each polygon's geometric normal agrees with its corner normals. Newell's normal (sum over the
+        # polygon's edges), not three corners: a non-planar quad's first three corners can face anywhere
         s = d["s0"]
         starts = np.concatenate([[0], np.cumsum(s)[:-1]])
-        a, b_, c = P[starts], P[starts + 1], P[starts + 2]
-        gn = np.cross(b_ - a, c - a)
+        nxt = np.arange(len(P)) + 1
+        nxt[starts + s - 1] = starts  # each corner's next corner, wrapping within its polygon
+        gn = np.add.reduceat(np.cross(P, P[nxt]), starts, axis=0)
         cn = np.add.reduceat(Nc, starts, axis=0)
         row["winding_ok_pct"] = round(100 * float(((gn * cn).sum(1) > 0).mean()), 2)
         if row["winding_ok_pct"] < 99.5:
