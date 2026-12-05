@@ -6,11 +6,13 @@
   i23d stages        the stages, their versions and settings
   i23d generators    the shape models and what they need
   i23d app [--port 8723] [--no-browser]   the app: local server + web UI in the browser
+  i23d app --window                        the same in its own window; closing it stops the app
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -106,6 +108,40 @@ def cmd_generators(a) -> int:
     return 0
 
 
+def _app_running(url: str) -> bool:
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(url + "api/info", timeout=2) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+
+def find_edge() -> str | None:
+    """Microsoft Edge, which every Windows 10/11 PC has; its --app mode gives a plain window with no browser bar."""
+    import shutil
+
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
+        if base:
+            p = Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
+            if p.exists():
+                return str(p)
+    return shutil.which("msedge") or shutil.which("microsoft-edge")
+
+
+def open_window(url: str, profile: Path) -> "subprocess.Popen | None":
+    """The app in its own window (Edge app mode, own profile, so the process lives as long as the window)."""
+    import subprocess
+
+    edge = find_edge()
+    if edge is None:
+        return None
+    profile.mkdir(parents=True, exist_ok=True)
+    return subprocess.Popen([edge, f"--app={url}", f"--user-data-dir={profile}", "--no-first-run",
+                             "--no-default-browser-check", "--window-size=1440,920"])
+
+
 def cmd_app(a) -> int:
     try:
         import uvicorn
@@ -114,8 +150,44 @@ def cmd_app(a) -> int:
     except ImportError as e:
         print(f"the app needs its extra packages ({e.name}): pip install -e engine[app]", file=sys.stderr)
         return 1
-    app = create_app(in_process=a.in_process)
     url = f"http://127.0.0.1:{a.port}/"
+    if a.window:
+        from .job import default_home
+
+        profile = default_home() / "window"
+        if _app_running(url):  # started already (second click on the icon): just show another window
+            if open_window(url, profile) is None:
+                import webbrowser
+
+                webbrowser.open(url)
+            return 0
+        import threading
+        import time
+
+        server = uvicorn.Server(uvicorn.Config(create_app(in_process=a.in_process), host="127.0.0.1", port=a.port,
+                                               log_level="warning"))
+        t = threading.Thread(target=server.run, daemon=True)
+        t.start()
+        while not server.started and t.is_alive():
+            time.sleep(0.1)
+        if not t.is_alive():
+            return 1
+        win = open_window(url, profile)
+        if win is None:  # no Edge: the default browser, and the server runs until this process is ended
+            import webbrowser
+
+            webbrowser.open(url)
+            t.join()
+            return 0
+        started = time.monotonic()
+        win.wait()
+        if time.monotonic() - started < 3:  # Edge handed the window to a process we don't own: wait for the port
+            while _app_window_open(profile):
+                time.sleep(2)
+        server.should_exit = True  # window closed: stop the server; the worker exits with its parent
+        t.join(timeout=30)
+        return 0
+    app = create_app(in_process=a.in_process)
     if not a.no_browser:
         import threading
         import webbrowser
@@ -124,6 +196,18 @@ def cmd_app(a) -> int:
     print(f"Image to 3D is running at {url}  (Ctrl+C to stop)", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning")
     return 0
+
+
+def _app_window_open(profile: Path) -> bool:
+    """Whether an Edge process still uses the app's own profile (its lock file stays while one does)."""
+    lock = profile / "lockfile"
+    if not lock.exists():
+        return False
+    try:
+        lock.unlink()  # Edge holds it open while running, so deleting fails then
+        return False
+    except OSError:
+        return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -149,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
     ap_app.add_argument("--port", type=int, default=8723)
     ap_app.add_argument("--no-browser", action="store_true", help="don't open the browser")
     ap_app.add_argument("--in-process", action="store_true", help="no worker process (debugging)")
+    ap_app.add_argument("--window", action="store_true",
+                        help="open in its own window (Edge app mode) and stop when it is closed")
     ap_app.set_defaults(fn=cmd_app)
     a = ap.parse_args(argv)
     return a.fn(a)

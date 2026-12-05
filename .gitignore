@@ -32,3 +32,4 @@ Thumbs.db
 datasets/bulk/*/
 # hand-off folder for PC results the cloud session reads
 _out/
+installer/stage/

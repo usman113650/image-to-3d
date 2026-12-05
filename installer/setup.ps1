@@ -1,0 +1,164 @@
+<#
+Image to 3D: check this PC and set up what the app needs. The installer runs it once; you can run it again any
+time from the Start menu ("Image to 3D - check setup").
+
+  powershell -ExecutionPolicy Bypass -File setup.ps1            # check, then ask before each download
+  powershell -ExecutionPolicy Bypass -File setup.ps1 -CheckOnly # only report what is there and what is missing
+
+Everything heavy goes to C:\i23d (SSD): the Python env, the shape models, the tools. Nothing is downloaded
+without a yes, and the size is shown first. Already-installed parts are left as they are (the PyTorch build is
+pinned: CUDA 12.6, the last line for Pascal GPUs such as the GTX 1070).
+#>
+param([switch]$CheckOnly, [switch]$Yes)
+$ErrorActionPreference = "Stop"
+$App = $PSScriptRoot
+$Root = if ($env:I23D_ROOT) { $env:I23D_ROOT } else { "C:\i23d" }
+$Venv = "$Root\venv"
+$Py = "$Venv\Scripts\python.exe"
+$Third = "$Root\third_party"
+$Models = "$Root\models"
+$Tools = "$Root\tools"
+$HyCommit = "f8db630"   # Hunyuan3D-2 code the engine was tested with
+$TorchIndex = "https://download.pytorch.org/whl/cu126"
+$missing = @()
+
+function Say($ok, $what, $detail) {
+    $mark = if ($ok) { "[ok]     " } else { "[missing]" }
+    Write-Host ("{0} {1}  {2}" -f $mark, $what, $detail)
+}
+
+function Ask($question) {
+    if ($Yes) { return $true }
+    if ($CheckOnly) { return $false }
+    $a = Read-Host "$question [y/N]"
+    return $a -match '^(y|yes)$'
+}
+
+function Find-Uv {
+    $c = Get-Command uv -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    if (Test-Path "$Tools\uv\uv.exe") { return "$Tools\uv\uv.exe" }
+    return $null
+}
+
+Write-Host "Image to 3D setup check ($Root)`n"
+
+# 1. GPU (information only: the app needs an NVIDIA GPU with 6 GB or more)
+$gpu = & nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>$null
+Say ([bool]$gpu) "NVIDIA GPU" ($(if ($gpu) { $gpu } else { "not found; the shape models need one" }))
+
+# 2. uv (installs Python and the packages)
+$uv = Find-Uv
+Say ([bool]$uv) "uv" ($uv)
+if (-not $uv) {
+    $missing += "uv"
+    if (Ask "Download uv (about 20 MB, from GitHub, MIT/Apache licence)?") {
+        New-Item -ItemType Directory -Force "$Tools\uv" | Out-Null
+        $zip = "$env:TEMP\uv.zip"
+        Invoke-WebRequest "https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip" -OutFile $zip
+        Expand-Archive $zip -DestinationPath "$Tools\uv" -Force
+        $uv = "$Tools\uv\uv.exe"
+    }
+}
+
+# 3. Python env with the pinned PyTorch
+$torchOk = $false
+if (Test-Path $Py) {
+    $tv = & $Py -c "import torch; print(torch.__version__, torch.cuda.is_available())" 2>$null
+    $torchOk = $tv -match '^2\.14\.\d\+cu126'
+    Say $torchOk "Python env + PyTorch" "$Venv ($tv)"
+} else {
+    Say $false "Python env + PyTorch" "$Venv not found"
+}
+if (-not $torchOk) {
+    $missing += "python env"
+    if ($uv -and (Ask "Create $Venv with Python 3.12 and PyTorch 2.14.1 cu126 (about 2.5 GB download)?")) {
+        if (-not (Test-Path $Py)) { & $uv venv --python 3.12 $Venv }
+        Set-Content "$Root\constraints.txt" "torch==2.14.1+cu126`ntorchvision==0.29.1+cu126"
+        & $uv pip install --python $Py --index-url $TorchIndex --extra-index-url https://pypi.org/simple "torch==2.14.1+cu126" "torchvision==0.29.1+cu126"
+    }
+}
+
+# 4. The app's packages (exact versions from the tested env)
+if (Test-Path $Py) {
+    $pk = & $Py -c "import fastapi, uvicorn, diffusers, transformers, trimesh, coacd, rembg, pymeshlab; print('ok')" 2>$null
+    Say ($pk -eq "ok") "App packages" ""
+    if ($pk -ne "ok") {
+        $missing += "packages"
+        if ($uv -and (Ask "Install the app's Python packages (about 600 MB)?")) {
+            & $uv pip install --python $Py -c "$Root\constraints.txt" --extra-index-url $TorchIndex -r "$App\requirements.lock.txt"
+        }
+    }
+}
+
+# 5. Hunyuan3D-2 code (shape models' code; Tencent Hunyuan Community Licence)
+$hyOk = Test-Path "$Third\Hunyuan3D-2\hy3dgen"
+Say $hyOk "Hunyuan3D-2 code" "$Third\Hunyuan3D-2"
+if (-not $hyOk) {
+    $missing += "hunyuan code"
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if ($git -and (Ask "Download the Hunyuan3D-2 code (about 60 MB, GitHub)?")) {
+        New-Item -ItemType Directory -Force $Third | Out-Null
+        & git clone --filter=blob:none https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git "$Third\Hunyuan3D-2"
+        & git -C "$Third\Hunyuan3D-2" checkout $HyCommit
+    } elseif (-not $git) { Write-Host "          needs git: winget install Git.Git" }
+}
+
+# 6. Shape model weights (Hunyuan3D-2mv for 2-4 photos, Hunyuan3D-2mini for one)
+$mvOk = Test-Path "$Models\tencent\Hunyuan3D-2mv\hunyuan3d-dit-v2-mv-turbo"
+$miniOk = Test-Path "$Models\tencent\Hunyuan3D-2mini\hunyuan3d-dit-v2-mini-turbo"
+$vaeOk = Test-Path "$Models\tencent\Hunyuan3D-2\hunyuan3d-vae-v2-0-turbo"
+Say ($mvOk -and $vaeOk) "Model: Hunyuan3D-2mv (2-4 photos)" "$Models\tencent"
+Say $miniOk "Model: Hunyuan3D-2mini (1 photo)" "$Models\tencent"
+if (-not ($mvOk -and $vaeOk -and $miniOk)) {
+    $missing += "models"
+    if ((Test-Path $Py) -and (Ask "Download the missing shape models (several GB from Hugging Face; sizes are printed first)?")) {
+        $env:I23D_MODELS = $Models
+        $sets = @()
+        if (-not ($mvOk -and $vaeOk)) { $sets += "hy-mv" }
+        if (-not $miniOk) { $sets += "hy-mini" }
+        & $Py "$App\download_models.py" @sets
+    }
+}
+
+# 7. Blender 4.5 LTS (UVs, baking, export checks)
+$blender = if ($env:I23D_BLENDER) { $env:I23D_BLENDER } else { "C:\Program Files\Blender Foundation\Blender 4.5\blender.exe" }
+$blOk = Test-Path $blender
+Say $blOk "Blender 4.5" $blender
+if (-not $blOk) {
+    $missing += "blender"
+    if (Ask "Install Blender 4.5 LTS with winget (about 400 MB)?") {
+        & winget install --id BlenderFoundation.Blender.LTS.4.5 --exact --accept-package-agreements --accept-source-agreements
+    }
+}
+
+# 8. Node.js (runs the Khronos glTF validator on every export)
+$node = Get-Command node -ErrorAction SilentlyContinue
+Say ([bool]$node) "Node.js" ($(if ($node) { $node.Source } else { "" }))
+if (-not $node) {
+    $missing += "node"
+    if (Ask "Install Node.js LTS with winget (about 30 MB)?") {
+        & winget install --id OpenJS.NodeJS.LTS --exact --accept-package-agreements --accept-source-agreements
+    }
+}
+
+# 9. AutoRemesher (quad retopology, MIT)
+$ar = Get-ChildItem "$Tools\autoremesher" -Recurse -Filter "autoremesher*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+Say ([bool]$ar) "AutoRemesher" ($(if ($ar) { $ar.FullName } else { "$Tools\autoremesher" }))
+if (-not $ar) {
+    $missing += "autoremesher"
+    if (Ask "Download AutoRemesher 1.2 (about 30 MB, GitHub)?") {
+        New-Item -ItemType Directory -Force "$Tools\autoremesher" | Out-Null
+        $zip = "$env:TEMP\autoremesher.zip"
+        Invoke-WebRequest "https://github.com/huxingyi/autoremesher/releases/download/1.0.0-beta.2/autoremesher-1.0.0-beta.2-windows-x64.zip" -OutFile $zip
+        Expand-Archive $zip -DestinationPath "$Tools\autoremesher" -Force
+    }
+}
+
+Write-Host ""
+if ($missing.Count -eq 0) {
+    Write-Host "Everything is in place. Start Image to 3D from the Start menu or the desktop."
+} else {
+    Write-Host ("Was missing at the start: " + ($missing -join ", ") + ". Run this again to check.")
+}
+if (-not $Yes -and -not $CheckOnly) { Read-Host "Press Enter to close" | Out-Null }
