@@ -13,6 +13,7 @@ Every setting is the same for every object; the camera only fits itself to the o
 """
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 REPO = Path(__file__).resolve().parents[2]
-REG = REPO / "datasets" / "regression"
+REG = REPO / "datasets" / os.environ.get("I23D_SET", "regression")
 
 RES = 1024
 PHOTO_ELEV, HERO_ELEV, HERO_AZ = 28.0, 20.0, 35.0   # degrees; azimuth 0 = front (-Y), +90 = right (+X)
