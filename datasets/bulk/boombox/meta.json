@@ -1,0 +1,51 @@
+{
+ "id": "boombox",
+ "name": "Boombox",
+ "class": "boxy with handle",
+ "size_hint": "about 72 cm wide",
+ "real_size_m": {
+  "x": 0.7238,
+  "y": 0.1865,
+  "z": 0.4701
+ },
+ "source": {
+  "polyhaven_id": "boombox",
+  "page": "https://polyhaven.com/a/boombox",
+  "authors": [
+   "Thomas Paul Mouilleron"
+  ],
+  "license": "CC0",
+  "files_hash": "480c7f057f485ec818a8f1c7c790248ef993b734",
+  "dimensions_mm": [
+   723.7796187400818,
+   186.46465986967087,
+   470.10064125061035
+  ],
+  "polycount": 10168
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 8367,
+  "tris": 10168,
+  "sha256": "912b3a7ae562cc35cabb59ec6b8e9a9ecd44dbafbfdc1c329c6e5358f03bf23b",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

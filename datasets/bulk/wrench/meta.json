@@ -1,0 +1,51 @@
+{
+ "id": "wrench",
+ "name": "Adjustable Wrench",
+ "class": "flat thin tool",
+ "size_hint": "about 25 cm long",
+ "real_size_m": {
+  "x": 0.0683,
+  "y": 0.0306,
+  "z": 0.2541
+ },
+ "source": {
+  "polyhaven_id": "adjustable_wrench",
+  "page": "https://polyhaven.com/a/adjustable_wrench",
+  "authors": [
+   "Mateusz Sadek"
+  ],
+  "license": "CC0",
+  "files_hash": "ea0354dc8e0cb024b44e302bc60a9cf31ff69d49",
+  "dimensions_mm": [
+   68.34418512880802,
+   30.590344220399857,
+   254.1303038597107
+  ],
+  "polycount": 5390
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 4913,
+  "tris": 5390,
+  "sha256": "b9d2d43b34b629505e2ae28fd5e7466f2a4d88806af9a5b485a7d43459faceb0",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

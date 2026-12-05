@@ -1,0 +1,51 @@
+{
+ "id": "wet_floor_sign",
+ "name": "Wet Floor Sign 01",
+ "class": "A-frame, thin panels",
+ "size_hint": "about 63 cm tall",
+ "real_size_m": {
+  "x": 0.3001,
+  "y": 0.3585,
+  "z": 0.6295
+ },
+ "source": {
+  "polyhaven_id": "WetFloorSign_01",
+  "page": "https://polyhaven.com/a/WetFloorSign_01",
+  "authors": [
+   "Fran Calvente"
+  ],
+  "license": "CC0",
+  "files_hash": "79eb7de75bfe5924b67412f11e3e63c8abb82593",
+  "dimensions_mm": [
+   300.0548481941223,
+   358.5093021392822,
+   629.5440040994436
+  ],
+  "polycount": 228
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 254,
+  "tris": 228,
+  "sha256": "18f79fdf9b9794c6563b76016d903a90825d0c1f80dddfa0e8515968ebb2328d",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

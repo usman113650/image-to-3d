@@ -1,0 +1,51 @@
+{
+ "id": "green_chair",
+ "name": "Green Chair 01",
+ "class": "upholstered chair",
+ "size_hint": "about 106 cm tall",
+ "real_size_m": {
+  "x": 0.6731,
+  "y": 0.6644,
+  "z": 1.0585
+ },
+ "source": {
+  "polyhaven_id": "GreenChair_01",
+  "page": "https://polyhaven.com/a/GreenChair_01",
+  "authors": [
+   "Kirill Sannikov"
+  ],
+  "license": "CC0",
+  "files_hash": "71a65e8de6b5547fb605a460c87f3d37c5b8fe5b",
+  "dimensions_mm": [
+   673.0944514274597,
+   664.3875539302826,
+   1058.5118799936026
+  ],
+  "polycount": 4213
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 2934,
+  "tris": 4213,
+  "sha256": "23584a0bb9c85f2296c37318a5a3a8075fed0a433bc02207230a701a6019408b",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

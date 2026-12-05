@@ -1,0 +1,51 @@
+{
+ "id": "nightstand",
+ "name": "Classic Nightstand 01",
+ "class": "boxy furniture, drawers, legs",
+ "size_hint": "about 70 cm tall",
+ "real_size_m": {
+  "x": 0.5678,
+  "y": 0.4242,
+  "z": 0.7
+ },
+ "source": {
+  "polyhaven_id": "ClassicNightstand_01",
+  "page": "https://polyhaven.com/a/ClassicNightstand_01",
+  "authors": [
+   "Kirill Sannikov"
+  ],
+  "license": "CC0",
+  "files_hash": "7128adabb43129d3a868602cc864cb0c1222767e",
+  "dimensions_mm": [
+   567.7522718906403,
+   424.192875623703,
+   699.9649838462041
+  ],
+  "polycount": 2002
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 1771,
+  "tris": 2002,
+  "sha256": "2fc548befb40252e3e9b1088923ef89ce7588edcc8f7178aedac39d89b833f87",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

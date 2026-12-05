@@ -1,0 +1,51 @@
+{
+ "id": "ottoman",
+ "name": "Ottoman 01",
+ "class": "soft, tufted",
+ "size_hint": "about 88 cm wide",
+ "real_size_m": {
+  "x": 0.8846,
+  "y": 0.6211,
+  "z": 0.6243
+ },
+ "source": {
+  "polyhaven_id": "Ottoman_01",
+  "page": "https://polyhaven.com/a/Ottoman_01",
+  "authors": [
+   "Caspian Fortune"
+  ],
+  "license": "CC0",
+  "files_hash": "bc9b99f10b19594d926dbd9ed049cb7c7ccd6e77",
+  "dimensions_mm": [
+   884.5577836036682,
+   621.1484670639038,
+   624.3239195573551
+  ],
+  "polycount": 4240
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 2805,
+  "tris": 4240,
+  "sha256": "dcf447d27be5c300a724cb8250d6cd3c9ab321f557bb1779f4cb3d5955683de3",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

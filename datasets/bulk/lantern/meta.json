@@ -1,0 +1,51 @@
+{
+ "id": "lantern",
+ "name": "Lantern 01",
+ "class": "thin frame, glass, handle hole",
+ "size_hint": "about 29 cm tall",
+ "real_size_m": {
+  "x": 0.1221,
+  "y": 0.0972,
+  "z": 0.2942
+ },
+ "source": {
+  "polyhaven_id": "Lantern_01",
+  "page": "https://polyhaven.com/a/Lantern_01",
+  "authors": [
+   "Rajil Jose Macatangay"
+  ],
+  "license": "CC0",
+  "files_hash": "e8a56bd66bee21140aa3272268bd207bac37a7e1",
+  "dimensions_mm": [
+   122.08568677306175,
+   97.18310832977295,
+   294.2466139793396
+  ],
+  "polycount": 33902
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 20670,
+  "tris": 33902,
+  "sha256": "592a29db45519ad6a486012c0c818c639de465e034858ca7eae04376b18f7a9c",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}
