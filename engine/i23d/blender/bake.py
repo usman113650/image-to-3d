@@ -11,6 +11,7 @@ under one sun and soft sky light, all from the same camera.
 """
 import json
 import math
+import os
 import sys
 import time
 
@@ -207,7 +208,54 @@ def render_views(job, low, high, normal_png):
             sc.render.filepath = path
             bpy.ops.render.render(write_still=True)
             out.append(path)
+        for tag, ob in (("high", high), ("low", low)):
+            depth_view(sc, ob, (high, low), f"{job['out_dir']}/depth_{i}_{tag}")
     return out
+
+
+def depth_view(sc, ob, both, stem):
+    """Distance from the camera to the surface seen at each pixel centre (no anti-aliasing), saved as
+    <stem>.npy (float32; 0 where nothing is hit). Lets the check compare shading only where both meshes show
+    the same surface, so outline and occlusion differences (the retopo fit) don't count as bake error."""
+    keep = (sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.filter_width, sc.view_settings.view_transform,
+            sc.render.image_settings.file_format, sc.render.image_settings.color_mode,
+            sc.render.image_settings.color_depth, list(ob.data.materials))
+    m = bpy.data.materials.get("depth_emit") or bpy.data.materials.new("depth_emit")
+    if not m.use_nodes or "Emission" not in m.node_tree.nodes:
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        cam = nt.nodes.new("ShaderNodeCameraData")
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.name = "Emission"
+        outn = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(cam.outputs["View Distance"], em.inputs["Color"])
+        nt.links.new(em.outputs["Emission"], outn.inputs["Surface"])
+    for o in both:
+        o.hide_render = o is not ob
+    ob.data.materials.clear()
+    ob.data.materials.append(m)
+    sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.filter_width = 1, False, 0.01
+    sc.view_settings.view_transform = "Raw"
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.render.image_settings.color_depth = "32"
+    sc.render.filepath = stem + ".exr"
+    bpy.ops.render.render(write_still=True)
+    img = bpy.data.images.load(stem + ".exr")
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)[::-1]  # Blender stores rows bottom-up
+    np.save(stem + ".npy", np.where(px[..., 3] > 0.5, px[..., 0], 0).astype(np.float32))
+    bpy.data.images.remove(img)
+    os.remove(stem + ".exr")
+    (sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.filter_width, sc.view_settings.view_transform,
+     sc.render.image_settings.file_format, sc.render.image_settings.color_mode,
+     sc.render.image_settings.color_depth, mats) = keep
+    ob.data.materials.clear()
+    for mm in mats:
+        ob.data.materials.append(mm)
 
 
 main()
