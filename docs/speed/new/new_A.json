@@ -1,0 +1,196 @@
+{
+ "rows": [
+  {
+   "asset": "bust",
+   "stages": {
+    "ingest": 0.26,
+    "prepare": 5.56,
+    "generate": 82.37,
+    "scale": 0.46,
+    "retopo": 26.72,
+    "uv": 59.65,
+    "bake": 10.82,
+    "materials": 9.78,
+    "lods": 5.86,
+    "collision": 80.9,
+    "export": 13.1
+   },
+   "blender": {
+    "ingest": [],
+    "prepare": [],
+    "generate": [],
+    "scale": [],
+    "retopo": [],
+    "uv": [
+     [
+      "uv",
+      33.71
+     ]
+    ],
+    "bake": [
+     [
+      "bake",
+      9.86
+     ]
+    ],
+    "materials": [],
+    "lods": [
+     [
+      "lods",
+      1.51
+     ]
+    ],
+    "collision": [],
+    "export": [
+     [
+      "tangents",
+      1.46
+     ],
+     [
+      "fbx",
+      2.0
+     ],
+     [
+      "check",
+      7.15
+     ]
+    ]
+   },
+   "load_s": 38.1,
+   "generate_s": 43.3,
+   "free_ram_gb": 4.2,
+   "model_unloaded": true,
+   "total_s": 298.1,
+   "ok": true,
+   "error": null
+  },
+  {
+   "asset": "drill",
+   "stages": {
+    "ingest": 0.25,
+    "prepare": 3.12,
+    "generate": 45.0,
+    "scale": 0.43,
+    "retopo": 37.4,
+    "uv": 32.75,
+    "bake": 9.21,
+    "materials": 5.53,
+    "lods": 4.92,
+    "collision": 27.49,
+    "export": 10.23
+   },
+   "blender": {
+    "ingest": [],
+    "prepare": [],
+    "generate": [],
+    "scale": [],
+    "retopo": [],
+    "uv": [
+     [
+      "uv",
+      18.24
+     ]
+    ],
+    "bake": [
+     [
+      "bake",
+      8.61
+     ]
+    ],
+    "materials": [],
+    "lods": [
+     [
+      "lods",
+      1.36
+     ]
+    ],
+    "collision": [],
+    "export": [
+     [
+      "tangents",
+      1.37
+     ],
+     [
+      "fbx",
+      1.68
+     ],
+     [
+      "check",
+      6.18
+     ]
+    ]
+   },
+   "load_s": 9.9,
+   "generate_s": 34.2,
+   "free_ram_gb": 4.2,
+   "model_unloaded": true,
+   "total_s": 179.2,
+   "ok": true,
+   "error": null
+  },
+  {
+   "asset": "armchair",
+   "stages": {
+    "ingest": 0.25,
+    "prepare": 3.12,
+    "generate": 46.88,
+    "scale": 0.84,
+    "retopo": 54.53,
+    "uv": 75.98,
+    "bake": 21.48,
+    "materials": 45.9,
+    "lods": 6.36,
+    "collision": 169.84,
+    "export": 17.61
+   },
+   "blender": {
+    "ingest": [],
+    "prepare": [],
+    "generate": [],
+    "scale": [],
+    "retopo": [],
+    "uv": [
+     [
+      "uv",
+      47.41
+     ]
+    ],
+    "bake": [
+     [
+      "bake",
+      20.36
+     ]
+    ],
+    "materials": [],
+    "lods": [
+     [
+      "lods",
+      1.57
+     ]
+    ],
+    "collision": [],
+    "export": [
+     [
+      "tangents",
+      1.5
+     ],
+     [
+      "fbx",
+      1.84
+     ],
+     [
+      "check",
+      8.53
+     ]
+    ]
+   },
+   "load_s": 9.7,
+   "generate_s": 35.9,
+   "free_ram_gb": 4.1,
+   "model_unloaded": true,
+   "total_s": 445.5,
+   "ok": true,
+   "error": null
+  }
+ ]
+}
