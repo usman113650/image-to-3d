@@ -160,8 +160,15 @@ def main() -> int:
         full = meshes[s["octree_resolution"]]
         early = {}
         for k, z in enumerate(x0[:-1], start=1):  # after step k of n: decode the guess at 192
-            m = p._export(z.clone(), "trimesh", 1.01, 0.0, s["num_chunks"], 192, None, enable_pbar=False)[0]
-            early[f"after_step_{k}"] = chamfer_pct(m, full)
+            try:
+                m = p._export(z.clone(), "trimesh", 1.01, 0.0, s["num_chunks"], 192, None, enable_pbar=False)[0]
+            except Exception as e:  # e.g. "no surface found" on a very early guess
+                m = None
+                early[f"after_step_{k}"] = f"no mesh ({type(e).__name__})"
+            if m is not None:
+                early[f"after_step_{k}"] = chamfer_pct(m, full)
+            elif f"after_step_{k}" not in early:
+                early[f"after_step_{k}"] = "no mesh"
         for obj, d in saved.values():  # undo every wrapper (the engine's own patches included)
             obj.__dict__.clear()
             obj.__dict__.update(d)

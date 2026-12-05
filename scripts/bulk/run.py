@@ -8,7 +8,8 @@ One worker for the whole set, the way the app keeps one open. An object passes w
   * the job finishes, which means every stage gate held (retopo, UV, bake, materials, LODs, collision, export);
   * shape: the final quads are within CHAMFER_MAX % of the true object's diagonal (Chamfer after pose and scale
     alignment, scripts/bakeoff/score.py, the same measure M2 used to pick the generator);
-  * size: the largest error of the three real dimensions is at most SIZE_MAX %;
+  * size: each real dimension is within SIZE_MAX % of the truth, or within THIN_MAX % of the longest side (a thin
+    side of 3 cm is a few mm off at most, which is all a relative error says there);
   * time: the whole run of that object, start to export, takes at most TIME_MAX s.
 Writes rows.json (updated after every object, so a long run can be resumed with --resume), table.md and
 sheet.jpg (input photo next to the exported LOD0 for every object, labelled pass / fail and why).
@@ -36,6 +37,7 @@ from engine_table import ASSETS, REG, collect  # noqa: E402
 
 CHAMFER_MAX = 1.5  # % of the diagonal; M2 means were 0.83 (Hunyuan mv, B) and 1.00 (Hunyuan mini, A)
 SIZE_MAX = 15.0    # %; the regression mean is 8.5 %, thin sides run higher
+THIN_MAX = 2.0     # % of the longest side: the allowance for thin sides
 TIME_MAX = 600.0   # s; the plan's first guess for a GTX 1070 was 10 min per asset
 
 
@@ -98,9 +100,13 @@ def judge(row: dict) -> list[str]:
         why.append("shape not scored")
     elif c is not None and c > CHAMFER_MAX:
         why.append(f"shape {c:.2f} % > {CHAMFER_MAX}")
-    e = row.get("scale_max_err_pct")
-    if e is not None and e > SIZE_MAX:
-        why.append(f"size {e:.0f} % > {SIZE_MAX:.0f}")
+    if row.get("scale_dims_m"):
+        got, want = row["scale_dims_m"], row["size_true_m"]
+        longest = max(want)
+        bad = [(g, t) for g, t in zip(got, want) if abs(g - t) > max(SIZE_MAX / 100 * t, THIN_MAX / 100 * longest)]
+        if bad:
+            g, t = max(bad, key=lambda b: abs(b[0] - b[1]) / b[1])
+            why.append(f"size {100 * abs(g - t) / t:.0f} % ({100 * (g - t):+.1f} cm) on a {100 * t:.0f} cm side")
     t = row.get("total_s")
     if t is not None and t > TIME_MAX:
         why.append(f"time {t:.0f} s > {TIME_MAX:.0f}")
@@ -110,8 +116,8 @@ def judge(row: dict) -> list[str]:
 def table(rows: list[dict], method: str) -> str:
     n_pass = sum(not r["fail"] for r in rows)
     out = [f"# Bulk test, {method}: {n_pass} of {len(rows)} pass ({100 * n_pass / max(len(rows), 1):.0f} %)", "",
-           f"Pass = every stage gate, shape Chamfer <= {CHAMFER_MAX} % of the diagonal, size error <= {SIZE_MAX:.0f} %, "
-           f"<= {TIME_MAX:.0f} s.", "",
+           f"Pass = every stage gate, shape Chamfer <= {CHAMFER_MAX} % of the diagonal, every side within "
+           f"{SIZE_MAX:.0f} % (or {THIN_MAX:.0f} % of the longest side), <= {TIME_MAX:.0f} s.", "",
            "| object | pass | shape % | F@1% | size err % | total s | generate s | quads | UV fill | bake err % | colour err | "
            "worst timer lag ms | min free GB | why |", "|-|-|-|-|-|-|-|-|-|-|-|-|-|-|"]
     for r in rows:
@@ -173,6 +179,9 @@ def review_images(row: dict, out: Path) -> None:
 
 def report(rows: list[dict], method: str, out: Path) -> None:
     for r in rows:
+        if "size_true_m" not in r:
+            gt = json.loads((REG / r["asset"] / "meta.json").read_text(encoding="utf-8"))["real_size_m"]
+            r["size_true_m"] = [gt["x"], gt["z"], gt["y"]]
         r["fail"] = judge(r)
     (out / "rows.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
     md = table(rows, method)
@@ -216,6 +225,9 @@ def main() -> int:
             row["probe_max_late_ms"] = round(pr.max_late_ms)
             row["probe_late_500"] = pr.late_500
             row["probe_min_free_gb"] = None if pr.min_free_gb is None else round(pr.min_free_gb, 1)
+            meta = json.loads((REG / asset / "meta.json").read_text(encoding="utf-8"))
+            gt = meta["real_size_m"]
+            row["size_true_m"] = [gt["x"], gt["z"], gt["y"]]  # engine (width, height, depth) = Blender (x, z, y)
             row.update(shape_score(row))
             review_images(row, out)
             row["fail"] = judge(row)

@@ -207,6 +207,9 @@ class _Hunyuan(Generator):
         self._off_gpu = off_gpu
         self._decode_preview = decode_preview
         self.p = p
+        # The image encoder goes to the GPU now (about 1.2 GB), so a preloaded model starts a run without that
+        # move; encode_cond moves it back to the CPU when it is done, to make room for the denoiser.
+        on_gpu(p.conditioner)
 
     def settings(self, hints: Hints) -> dict:
         s = dict(self.defaults)

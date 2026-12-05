@@ -2,7 +2,7 @@
  "id": "alarm_clock",
  "name": "Alarm Clock 01",
  "class": "small round with bells and legs",
- "size_hint": "about 23 cm wide",
+ "size_hint": "about 17 cm tall",
  "real_size_m": {
   "x": 0.1317,
   "y": 0.0667,
