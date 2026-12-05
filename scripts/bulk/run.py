@@ -157,6 +157,20 @@ def sheet(rows: list[dict], method: str, path: Path) -> None:
     im.save(path, quality=88)
 
 
+def review_images(row: dict, out: Path) -> None:
+    """Small copies of the stage review sheets (bake check renders, export re-imports) in <out>/review/."""
+    from PIL import Image
+
+    d = out / "review"
+    d.mkdir(exist_ok=True)
+    for key, name, tag in (("bake_dir", "bake_preview.png", "bake"), ("exp_dir", "export_preview.png", "export")):
+        f = Path(row[key]) / name if row.get(key) else None
+        if f and f.exists():
+            im = Image.open(f).convert("RGB")
+            im.thumbnail((1200, 1200))
+            im.save(d / f"{row['asset']}_{tag}.jpg", quality=85)
+
+
 def report(rows: list[dict], method: str, out: Path) -> None:
     for r in rows:
         r["fail"] = judge(r)
@@ -203,6 +217,7 @@ def main() -> int:
             row["probe_late_500"] = pr.late_500
             row["probe_min_free_gb"] = None if pr.min_free_gb is None else round(pr.min_free_gb, 1)
             row.update(shape_score(row))
+            review_images(row, out)
             row["fail"] = judge(row)
             rows.append(row)
             rows_path.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")

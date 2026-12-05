@@ -125,3 +125,23 @@ def test_collapsed_and_folded_triangles_are_dropped():
     assert p2.drop_degenerate() == 4
     assert len(p2.sizes) == len(pc.sizes) and np.allclose(p2.tris(), pc.tris())
     assert (np.linalg.norm(p2.normals, axis=1) > 0.99).all()
+
+
+def test_split_folds_gives_knife_edge_corners_their_own_normal():
+    # two thin sheets joined at their top edge (a decimated wall): the shared vertices' smooth normals point up,
+    # so they disagree with the faces of one side
+    V = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0],          # sheet A, facing +z
+                  [0, 0, -0.001], [1, 0, -0.001]], np.float64)        # sheet B shares the top edge 2-3, faces -z
+    tri = np.array([[0, 1, 3], [0, 3, 2], [4, 3, 5], [4, 2, 3]])
+    N = np.zeros((6, 3))
+    N[[0, 1]] = [0, 0, 1]
+    N[[4, 5]] = [0, 0, -1]
+    N[[2, 3]] = [0, 1, 0]  # what one smooth normal at the fold gives: belongs to neither side
+    pc = Piece("lod", V, np.full(len(tri), 3, np.int32), tri.ravel(), np.zeros((tri.size, 2)), N)
+    assert pc.split_folds() == 2
+    t = pc.tris()
+    P = pc.verts[t]
+    fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    assert ((fn[:, None, :] * pc.normals[t]).sum(2) > 0).all()  # every corner agrees with its face
+    assert np.allclose(pc.verts[t], V[tri])  # same geometry
+    assert pc.split_folds() == 0

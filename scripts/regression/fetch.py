@@ -59,10 +59,12 @@ def download(url: str, dest: Path, want_md5: str, tries: int = 4) -> None:
             time.sleep(2 ** attempt)
 
 
-def build_lock(src: dict) -> dict:
+def build_lock(src: dict, skip: set[str] = frozenset()) -> dict:
     lock = {"assets": {}}
     tex = src["texture_res"]
     for obj in src["objects"]:
+        if obj["id"] in skip:
+            continue
         pid = obj["polyhaven_id"]
         info = get_json(f"{API}/info/{pid}")
         files = get_json(f"{API}/files/{pid}")
@@ -97,10 +99,12 @@ def main() -> int:
     lock = json.loads(LOCK.read_text(encoding="utf-8")) if LOCK.exists() else None
     if lock is None or any(o["id"] not in lock["assets"] for o in src["objects"]):
         print("Lock file missing or incomplete: asking the Poly Haven API and pinning md5s.")
-        new = build_lock(src)
-        if lock:  # objects already pinned stay pinned
+        new = build_lock(src, set(lock["assets"]) if lock else set())
+        if lock:  # objects already pinned stay pinned; objects no longer listed leave the lock
             new["assets"].update(lock["assets"])
             new["env_hdri"] = lock["env_hdri"]
+        ids = [o["id"] for o in src["objects"]]
+        new["assets"] = {i: new["assets"][i] for i in ids}
         lock = new
         LOCK.write_text(json.dumps(lock, indent=1) + "\n", encoding="utf-8")
     todo = sum(e["size"] for oid, a in lock["assets"].items() for rel, e in a["files"].items()

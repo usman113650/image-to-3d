@@ -1,5 +1,5 @@
 {
- "about": "M10 bulk test set: 25 objects the pipeline has never seen, all CC0 from Poly Haven. Built the same way as the regression set (I23D_SET=bulk with scripts/regression/). Not used for tuning: a fix must name a general failure. organic = the user would pick organic in the app. front_yaw_deg follows the regression rule (front shows the widest side). Textures at 1k to keep the download small; inputs are 1024 px renders.",
+ "about": "M10 bulk test set: 25 objects the pipeline has never seen, all CC0 from Poly Haven. Built the same way as the regression set (I23D_SET=bulk with scripts/regression/). Not used for tuning: a fix must name a general failure. organic = the user would pick organic in the app. front_yaw_deg follows the regression rule (front shows the widest side). Textures at 1k to keep the download small; inputs are 1024 px renders. bench_vice was replaced by blowtorch (2026-12-05): its source file has geometry far outside the vice (bounds 2 m for a 40 cm object).",
  "env_hdri": {
   "polyhaven_id": "lebombo",
   "res": "2k",
@@ -108,16 +108,16 @@
   {
    "id": "spray_bottle",
    "polyhaven_id": "all_purpose_cleaner",
-   "class": "bottle with trigger",
+   "class": "jug with screw cap",
    "size_hint": "about 32 cm tall",
    "front_yaw_deg": 0
   },
   {
-   "id": "bench_vice",
-   "polyhaven_id": "bench_vice_01",
-   "class": "complex hard-surface, screw",
-   "size_hint": "about 40 cm long",
-   "front_yaw_deg": 90
+   "id": "blowtorch",
+   "polyhaven_id": "brass_blowtorch",
+   "class": "metal tool, nozzle and knob",
+   "size_hint": "about 26 cm long",
+   "front_yaw_deg": 0
   },
   {
    "id": "binoculars",
