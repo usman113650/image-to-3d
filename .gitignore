@@ -27,3 +27,8 @@ Thumbs.db
 .idea/
 .claude/settings.local.json
 .env
+
+# M10 bulk set: renders and GT are rebuilt from the pinned sources, too big to commit
+datasets/bulk/*/
+# hand-off folder for PC results the cloud session reads
+_out/
