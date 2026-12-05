@@ -94,11 +94,14 @@ def test_budget_raised_until_the_shape_fits(views, home):
                     params={"generate": {"model": "placeholder"}, "retopo": {"fit_p99_pct": 0.001}}))
     m = st["retopo"]["metrics"]
     t = m["budget_quads"]
-    for _ in range(m["raises"]):
+    for _ in range(m["kept_round"]):
         t = min(10_000, round(t * 1.6))
-    assert m["raises"] >= 1 and m["target_quads"] == t
-    assert m["raises"] == 3 or t == 10_000  # stops at the pc cap
-    assert "budget_raised" in [w["code"] for w in st["retopo"]["warnings"]]
+    assert m["raises"] >= 1 and m["target_quads"] == t  # the best round is the one kept
+    assert m["kept_round"] <= m["raises"] <= 5
+    # it stops at the cap, after 5 raises, or after two raises that didn't beat the best fit
+    assert m["raises"] == 5 or m["raises"] - m["kept_round"] == 2 or m["target_quads"] == 10_000
+    codes = [w["code"] for w in st["retopo"]["warnings"]]
+    assert ("budget_raised" in codes) == (m["kept_round"] > 0)
 
 
 def test_failed_gate_reports_its_reason(views, home):
