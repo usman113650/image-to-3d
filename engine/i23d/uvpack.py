@@ -16,7 +16,10 @@ import math
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.signal import fftconvolve
+from scipy import fft as sfft
+from scipy.ndimage import maximum_filter
+
+from . import resources
 
 
 def _cross2(a, b) -> float:
@@ -85,13 +88,26 @@ class _Chart:
             pts = q * scale + off
             dr.polygon([tuple(x) for x in pts], fill=1, outline=1)
         m = np.asarray(im, np.float32)
-        if pad:  # grow by pad pixels (a square neighbourhood)
-            g = m.copy()
-            for dy in range(-pad, pad + 1):
-                for dx in range(-pad, pad + 1):
-                    g = np.maximum(g, np.roll(np.roll(m, dy, 0), dx, 1))
-            m = g
+        if pad:  # grow by pad pixels (a square neighbourhood); the mask has a pad + 1 empty border
+            m = maximum_filter(m, size=2 * pad + 1, mode="constant")
         return m, off
+
+
+class _Grid:
+    """Correlations of one fixed image (the occupied grid) with many small masks, by FFT. The image's transform
+    is made once and reused for every mask and turn; the FFT runs on several threads. Same numbers as
+    scipy's fftconvolve(img, mask[::-1, ::-1], "valid"), up to rounding."""
+
+    def __init__(self, img: np.ndarray, max_mask: int):
+        self.h, self.w = img.shape
+        self.shape = (sfft.next_fast_len(self.h + max_mask, True), sfft.next_fast_len(self.w + max_mask, True))
+        self.F = sfft.rfft2(img, self.shape, workers=resources.threads())
+
+    def valid(self, m: np.ndarray) -> np.ndarray:
+        mh, mw = m.shape
+        k = sfft.rfft2(m[::-1, ::-1], self.shape, workers=resources.threads())
+        full = sfft.irfft2(self.F * k, self.shape, workers=resources.threads())
+        return full[mh - 1:self.h, mw - 1:self.w]
 
 
 def _place(charts: list[_Chart], scale: float, grid: int, pad: int):
@@ -100,12 +116,15 @@ def _place(charts: list[_Chart], scale: float, grid: int, pad: int):
     out = []
     for ch in charts:
         best = None
-        for t in ch.turns:
-            m, off = ch.mask(t, scale, pad)
+        masks = [(t, *ch.mask(t, scale, pad)) for t in ch.turns]
+        masks = [(t, m, off) for t, m, off in masks if m.shape[0] <= grid and m.shape[1] <= grid]
+        if masks:
+            big = max(max(m.shape) for _, m, _ in masks) + 2
+            g_occ = _Grid(occ, big)
+            g_wall = _Grid(np.pad(occ, 1, constant_values=1), big)
+        for t, m, off in masks:
             h, w = m.shape
-            if h > grid or w > grid:
-                continue
-            hit = fftconvolve(occ, m[::-1, ::-1], mode="valid") > 0.5
+            hit = g_occ.valid(m) > 0.5
             ys, xs = np.nonzero(~hit)
             if not len(ys):
                 continue
@@ -117,8 +136,7 @@ def _place(charts: list[_Chart], scale: float, grid: int, pad: int):
             ring = np.pad(m, 1)
             ring = (np.maximum.reduce([np.roll(ring, 1, 0), np.roll(ring, -1, 0), np.roll(ring, 1, 1),
                                        np.roll(ring, -1, 1)]) - ring).clip(0)
-            wall = np.pad(occ, 1, constant_values=1)
-            touch = fftconvolve(wall, ring[::-1, ::-1], mode="valid")[ys, xs]
+            touch = np.rint(g_wall.valid(ring)[ys, xs])  # a count of pixels: whole numbers, so ties stay ties
             cost = grow.min() * 1e6 - touch * 1e3 + ys * 1e-3 + xs * 1e-6
             i = int(np.argmin(cost))
             if best is None or cost[i] < best[0]:
@@ -133,7 +151,7 @@ def _place(charts: list[_Chart], scale: float, grid: int, pad: int):
 
 
 def pack(charts: np.ndarray, uv: np.ndarray, faces_corners: list[np.ndarray], margin_px: float, res: int,
-         grid: int = 512, start: float = 0.82, step: float = 0.03) -> tuple[np.ndarray, dict]:
+         grid: int = 512, start: float = 0.82, step: float = 0.08, halvings: int = 4) -> tuple[np.ndarray, dict]:
     """`faces_corners`: the corner ids of each polygon (polygons never span two charts)."""
     by_chart: dict[int, list[np.ndarray]] = {}
     for fc in faces_corners:
@@ -147,7 +165,8 @@ def pack(charts: np.ndarray, uv: np.ndarray, faces_corners: list[np.ndarray], ma
     # edges the coarse raster rounds away still keep their gap
     pad = max(1, int(math.ceil(margin_px * grid / res / 2))) + (1 if res > grid else 0)
     cov, fail, placed = start, None, None
-    while cov > 0.2:  # step down until everything fits, then halve the gap to the first miss a few times
+    while cov > 0.2:  # big steps down until everything fits, then halve the gap to the first miss: about
+        # half the tries of small steps, for the same final precision (step / 2**halvings)
         scale = math.sqrt(cov / total) * grid  # pixels per UV unit
         placed = _place([objs[i] for i in order], scale, grid, pad)
         if placed is not None:
@@ -156,7 +175,7 @@ def pack(charts: np.ndarray, uv: np.ndarray, faces_corners: list[np.ndarray], ma
     else:
         raise RuntimeError("the charts don't fit the square at any scale")
     ok = (cov, placed)
-    for _ in range(3 if fail else 0):
+    for _ in range(halvings if fail else 0):
         mid = (ok[0] + fail) / 2
         got = _place([objs[i] for i in order], math.sqrt(mid / total) * grid, grid, pad)
         if got is None:

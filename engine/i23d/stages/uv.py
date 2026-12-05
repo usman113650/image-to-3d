@@ -54,7 +54,7 @@ def write_uv_obj(path, verts, faces, uv, mtl: str | None = None) -> None:
 class UV(Stage):
     id = "uv"
     title = "UV unwrap and pack"
-    version = 1
+    version = 2
     Params = UVParams
     needs = ("retopo",)
     gates = {"flipped": ("==", 0), "overlap_px": ("==", 0), "outside": ("==", 0), "coverage": (">=", 0.55),
