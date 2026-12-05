@@ -1,0 +1,28 @@
+# Speed and a usable PC (M9)
+
+**What.** A run on the GTX 1070 PC should be quick and must never make the PC hang. M9 measured where the time
+and memory went (`scripts/speed/`), then fixed the general causes.
+
+**Why the PC hung.** Loading the shape model held the fp16 checkpoint plus fp32 copies of every part (the
+worker reached 22.5 GB private), so 16 GB of RAM ran out and Windows paged to the HDD (pagefile on D:). The
+worker then kept that memory through every later stage. A worker orphaned by a killed app held 14.7 GB for
+hours. Measured traces: `docs/speed/base/mem1..3`.
+
+**What changed.**
+* Lean model load (`generators/hunyuan.py`): weights memory-mapped and assigned in place on the meta device,
+  kept in fp16 in RAM and cast to fp32 only on the GPU (exact; same mesh, byte for byte), no unused VAE.
+* After generate the model is dropped unless 8 GB of RAM is still free (`stages/generate.py`).
+* `resources.py`: worker, Blender, remesher and Node run below normal priority; numeric libraries and Blender
+  use all but 4 hardware threads (`I23D_THREADS`, `I23D_PRIORITY`).
+* The worker exits when its parent is gone. The app preloads the model when it opens and when images are added.
+* Collision: lighter CoACD search (82 → 35 s mean, still 100 % covered). UV packer: one FFT of the grid per
+  chart, threaded, coarser scale search. Camera fitting: Pillow's fill called directly.
+* Generate page shows the shape as soon as it exists (about 1.5 min), so a wrong one can be cancelled.
+
+**Current number** (PC, 2026-12-05, a fresh worker per asset, 2–4 photos, `docs/speed/final/`): **264 s mean**
+per asset (164–366 s), was about 450 s; model load 12 s, was 52–107 s. Lowest free RAM 2.7 GB, slowest
+desktop response 185 ms, no crashes. One photo: 179–446 s (before the last round). Regression: shape, scale,
+retopo, bake, LOD and export numbers unchanged; UV fill 0.654 → 0.667.
+
+**Open.** UV packing is the slowest finishing stage (school chair 132 s). Disk paging peaks during the model
+read (~80 k pages/s for a few seconds) [unverified cause: the memory-mapped weight file]. No installer yet.
