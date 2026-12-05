@@ -112,7 +112,9 @@ class Piece:
                 fix = zero & (np.linalg.norm(acc, axis=1) > 0)
                 n[fix] = acc[fix] / np.linalg.norm(acc[fix], axis=1, keepdims=True)
                 n[zero & ~fix] = (0.0, 1.0, 0.0)
-                self.normals = n
+            # and every normal exactly unit length: glTF requires it (B1/B2 boombox LOD1: ACCESSOR_VECTOR3_NON_UNIT)
+            n /= np.linalg.norm(n, axis=1, keepdims=True)
+            self.normals = n
         return int(bad.sum())
 
     def split_folds(self) -> int:
@@ -226,7 +228,7 @@ def write_obj(path, pc: Piece, mtl: str | None, obj_name: str | None = None, off
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 9  # 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check
+    version = 10  # 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
