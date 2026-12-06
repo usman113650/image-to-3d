@@ -46,7 +46,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{#Venv}\Scripts\pythonw.exe"; Param
 Name: "desktopicon"; Description: "Desktop icon"; GroupDescription: "Icons:"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\setup.ps1"""; WorkingDir: "{app}"; Description: "Check this PC and set up the models and tools (asks before every download)"; Flags: postinstall
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\setup.ps1"""; WorkingDir: "{app}"; Description: "Check this PC and set up the models and tools (asks before every download)"; Flags: postinstall skipifsilent
 Filename: "{#Venv}\Scripts\pythonw.exe"; Parameters: """{app}\launch.pyw"""; WorkingDir: "{app}"; Description: "Start {#AppName}"; Flags: postinstall nowait skipifsilent unchecked
 
 [UninstallDelete]

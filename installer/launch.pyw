@@ -16,6 +16,9 @@ log = Path(os.environ.get("LOCALAPPDATA", HERE)) / "Image to 3D" / "app.log"
 log.parent.mkdir(parents=True, exist_ok=True)
 sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)  # pythonw has no console
 
-from i23d.cli import main  # noqa: E402
+# The shape worker is a spawn child, which re-runs this file as __mp_main__. Without the guard it started the app
+# again, found it running, opened another window and exited 0 before doing any work.
+if __name__ == "__main__":
+    from i23d.cli import main
 
-sys.exit(main(["app", "--window"]))
+    sys.exit(main(["app", "--window"]))
