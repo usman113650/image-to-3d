@@ -8,7 +8,7 @@ from PIL import Image
 
 from .. import generators as G
 from .. import resources as R
-from ..stage import Params, Stage, StageError, StageResult, Warn
+from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 from . import _mesh
 
 # After generating, drop the model unless this much RAM is still free (not a param: no cache effect). On the
@@ -33,6 +33,9 @@ class Generate(Stage):
     Params = GenerateParams
     needs = ("prepare",)
     gates = {"faces": (">", 0)}
+    # the single-image model needs less memory; the placeholder (an ellipsoid of the cut-out's proportions)
+    # needs no GPU and always works, so the later stages still run and the job can be retried from here
+    rungs = (Rung("single-image model", {"model": "hy-mini"}), Rung("placeholder shape", {"model": "placeholder"}))
 
     def run(self, ctx, p: GenerateParams) -> StageResult:
         prep = ctx.input("prepare")

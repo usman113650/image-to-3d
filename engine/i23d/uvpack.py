@@ -150,30 +150,18 @@ def _place(charts: list[_Chart], scale: float, grid: int, pad: int):
     return out
 
 
-def pack(charts: np.ndarray, uv: np.ndarray, faces_corners: list[np.ndarray], margin_px: float, res: int,
-         grid: int = 512, start: float = 0.82, step: float = 0.08, halvings: int = 4) -> tuple[np.ndarray, dict]:
-    """`faces_corners`: the corner ids of each polygon (polygons never span two charts)."""
-    by_chart: dict[int, list[np.ndarray]] = {}
-    for fc in faces_corners:
-        by_chart.setdefault(int(charts[fc[0]]), []).append(fc)
-    ids = list(by_chart)
-    objs = [_Chart([uv[fc] for fc in by_chart[c]]) for c in ids]
-    order = np.argsort([-o.area for o in objs])
-    total = sum(o.area for o in objs)
-    grid = min(grid, res)
-    # each chart grows by half the gap; one more pixel when the search grid is coarser than the texture, so
-    # edges the coarse raster rounds away still keep their gap
-    pad = max(1, int(math.ceil(margin_px * grid / res / 2))) + (1 if res > grid else 0)
+def _search(objs, order, total, grid, pad, start, step, halvings):
+    """The largest coverage at which `_place` fits every chart in this order: (coverage, placements) or None."""
     cov, fail, placed = start, None, None
-    while cov > 0.2:  # big steps down until everything fits, then halve the gap to the first miss: about
-        # half the tries of small steps, for the same final precision (step / 2**halvings)
-        scale = math.sqrt(cov / total) * grid  # pixels per UV unit
-        placed = _place([objs[i] for i in order], scale, grid, pad)
+    while cov > 0.01:  # big steps down until everything fits, then halve the gap to the first miss: about
+        # half the tries of small steps, for the same final precision (step / 2**halvings). Below 0.26 the
+        # steps halve the coverage instead: a poor layout still beats no layout (the coverage gate flags it)
+        placed = _place([objs[i] for i in order], math.sqrt(cov / total) * grid, grid, pad)
         if placed is not None:
             break
-        fail, cov = cov, cov - step
+        fail, cov = cov, (cov - step if cov - step > 0.25 else cov / 2)
     else:
-        raise RuntimeError("the charts don't fit the square at any scale")
+        return None
     ok = (cov, placed)
     for _ in range(halvings if fail else 0):
         mid = (ok[0] + fail) / 2
@@ -182,7 +170,31 @@ def pack(charts: np.ndarray, uv: np.ndarray, faces_corners: list[np.ndarray], ma
             fail = mid
         else:
             ok = (mid, got)
-    cov, placed = ok
+    return ok
+
+
+def pack(charts: np.ndarray, uv: np.ndarray, faces_corners: list[np.ndarray], margin_px: float, res: int,
+         grid: int = 512, start: float = 0.82, step: float = 0.08, halvings: int = 4) -> tuple[np.ndarray, dict]:
+    """`faces_corners`: the corner ids of each polygon (polygons never span two charts)."""
+    by_chart: dict[int, list[np.ndarray]] = {}
+    for fc in faces_corners:
+        by_chart.setdefault(int(charts[fc[0]]), []).append(fc)
+    ids = list(by_chart)
+    objs = [_Chart([uv[fc] for fc in by_chart[c]]) for c in ids]
+    total = sum(o.area for o in objs)
+    grid = min(grid, res)
+    # each chart grows by half the gap; one more pixel when the search grid is coarser than the texture, so
+    # edges the coarse raster rounds away still keep their gap
+    pad = max(1, int(math.ceil(margin_px * grid / res / 2))) + (1 if res > grid else 0)
+    orders = [np.argsort([-o.area for o in objs])]  # biggest first
+    best = None
+    for order in orders:
+        got = _search(objs, order, total, grid, pad, start, step, halvings)
+        if got is not None and (best is None or got[0] > best[0] + 1e-9):
+            best = (*got, order)
+    if best is None:
+        raise RuntimeError("the charts don't fit the square at any scale")
+    cov, placed, order = best
     scale = math.sqrt(cov / total) * grid
     new = uv.copy()
     for (x, y, t, off), i in zip(placed, order):

@@ -49,6 +49,12 @@ def _human(ev: dict) -> None:
         print(f"done -> {ev['out']}")
         for f in ev["files"]:
             print(f"  {f}")
+        if ev.get("quality"):
+            print(f"quality: {len(ev['quality'])} compromise(s), see quality.md")
+            for q in ev["quality"]:
+                print(f"  {'fallback' if q['kind'] == 'fallback' else 'check missed'}: {q['message']}")
+    elif t == "fallback":
+        print(f"      {ev['failed']} failed: {ev['error']}; trying {ev['next']}", flush=True)
     elif t == "job_failed":
         print(f"failed at {ev['stage']}: {ev['error']}", file=sys.stderr)
         if ev.get("fix"):
@@ -64,7 +70,7 @@ def cmd_run(a) -> int:
     job = Job(images=[Path(p) for p in a.images], size=a.size, params=params,
               formats=[f.strip().lstrip(".").lower() for f in a.format.split(",") if f.strip()],
               out=Path(a.out) if a.out else None, cache=Path(a.cache) if a.cache else None,
-              use_cache=not a.no_cache, stop_after=a.stop_after, name=a.name)
+              use_cache=not a.no_cache, stop_after=a.stop_after, name=a.name, strict=a.strict)
     show = (lambda ev: print(json.dumps(ev), flush=True)) if a.json else _human
     last: dict = {}
     if a.in_process:
@@ -274,6 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--set", action="append", default=[], metavar="STAGE.PARAM=VALUE")
     r.add_argument("--stop-after", metavar="STAGE")
     r.add_argument("--no-cache", action="store_true", help="re-run every stage")
+    r.add_argument("--strict", action="store_true", help="stop at the first failure or missed check (no fallbacks)")
     r.add_argument("--in-process", action="store_true", help="no worker process (debugging)")
     r.add_argument("--json", action="store_true", help="print events as JSON lines")
     r.set_defaults(fn=cmd_run)

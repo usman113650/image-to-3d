@@ -62,7 +62,18 @@ export interface Warning {
   fix: string;
 }
 
+/** Something the asset is worse for: a fallback the engine took, or a check it missed (PLAN2 R1). */
+export interface QualityFlag {
+  stage: string;
+  kind: "fallback" | "gate";
+  rung: string | null;
+  message: string;
+  fix: string;
+  retry: { name: string; params: Record<string, unknown> } | null;
+}
+
 export interface StageResult {
+  rung?: string | null;
   seconds: number;
   cached: boolean;
   metrics: Record<string, number | string | boolean | null>;
@@ -79,10 +90,11 @@ export interface Result {
   collision: string | null;
   maps: Record<string, string>;
   job: { formats?: string[] };
+  quality: QualityFlag[];
 }
 
 export interface EngineEvent {
-  type: "job_start" | "stage_start" | "progress" | "preview" | "stage_done" | "job_done" | "job_failed";
+  type: "job_start" | "stage_start" | "progress" | "preview" | "fallback" | "stage_done" | "quality" | "job_done" | "job_failed";
   stage?: string | null;
   stages?: string[];
   index?: number;
@@ -95,6 +107,11 @@ export interface EngineEvent {
   warnings?: Warning[];
   error?: string;
   fix?: string;
+  failed?: string;
+  next?: string;
+  rung?: string | null;
+  kind?: "fallback" | "gate";
+  quality?: QualityFlag[];
   files?: string[];
   out?: string;
 }

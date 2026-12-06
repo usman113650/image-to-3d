@@ -18,3 +18,5 @@ mesh it is measured against the object's convex hull, so it can be negative). `m
 6 % (apple) to 45 % (armchair) on solid objects; 126–336 % on the bucket, school chair and watering can,
 whose openings and gaps (inside of the handle, between chair legs) are filled by 8 pieces. More pieces
 (`collision.max_hulls`, or platform hero) wrap those tighter.
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: one convex hull. CoACD runs in its own process and is stopped after `timeout_s` (300 s), which counts as a failure. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

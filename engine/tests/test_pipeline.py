@@ -75,7 +75,6 @@ def test_unnamed_views_taken_in_order_with_warning(tmp_path, home):
 
 
 @pytest.mark.parametrize("job_kw,stage,needle", [
-    ({"size": "90 x 40 cm"}, "scale", "one measurement"),
     ({"formats": ["usd"]}, "export", "unknown format"),
     ({"params": {"prepare": {"fill": "big"}}}, "prepare", "bad settings"),
     ({"params": {"lod": {}}}, None, "unknown stages"),
@@ -89,10 +88,27 @@ def test_user_errors_are_clear(views, home, job_kw, stage, needle):
     assert "trace" not in last
 
 
-def test_too_many_images(tmp_path, home):
+def test_too_many_images_uses_the_first_four(tmp_path, home):
     paths = [blob(tmp_path / f"{n}.png") for n in ("front", "right", "back", "left", "top")]
-    last, _ = run(Job(images=paths))
-    assert last["type"] == "job_failed" and "at most 4" in last["error"]
+    last, ev = run(Job(images=paths, stop_after="ingest"))
+    assert last["type"] == "job_done"
+    assert [e for e in ev if e["type"] == "fallback"][0]["error"].endswith("at most 4 are used")
+    ing = [e for e in ev if e["type"] == "stage_done"][0]
+    assert ing["rung"] == "use what can be read" and ing["metrics"]["images"] == 4
+    (q,) = last["quality"]  # one flag for the stage: the rung, and what it gave up (the fifth image)
+    assert q["kind"] == "fallback" and "use what can be read because" in q["message"] and "first 4" in q["message"]
+
+
+def test_bad_size_keeps_the_scale_with_a_flag(views, home):
+    last, ev = run(Job(images=views, size="90 x 40 cm", params={"generate": {"model": "placeholder"}},
+                       stop_after="scale"))
+    assert last["type"] == "job_done"
+    sc = [e for e in ev if e["type"] == "stage_done" and e["stage"] == "scale"][0]
+    assert sc["rung"] == "keep the model's scale" and sc["metrics"]["scale_factor"] == 1.0
+    assert "one measurement" in last["quality"][0]["message"]
+    strict, _ = run(Job(images=views, size="90 x 40 cm", params={"generate": {"model": "placeholder"}},
+                        stop_after="scale", strict=True))
+    assert strict["type"] == "job_failed" and "one measurement" in strict["error"]
 
 
 def test_no_size_warns_and_keeps_scale(views, home):
@@ -115,7 +131,7 @@ def test_photo_without_alpha_uses_border_key(tmp_path, home, monkeypatch):
     assert ext[1] == pytest.approx(1.0) and ext[0] == pytest.approx(0.5, rel=0.02)
 
 
-def test_hunyuan_without_gpu_fails_with_a_fix(views, home):
+def test_hunyuan_without_gpu_falls_back_to_the_placeholder(views, home):
     try:
         import torch
 
@@ -123,8 +139,10 @@ def test_hunyuan_without_gpu_fails_with_a_fix(views, home):
             pytest.skip("has a GPU")
     except ImportError:
         pass
-    last, _ = run(Job(images=views, size="1 m"))
-    assert last["type"] == "job_failed" and last["stage"] == "generate" and "placeholder" in last["fix"]
+    last, ev = run(Job(images=views, size="1 m", stop_after="generate"))
+    gen = [e for e in ev if e["type"] == "stage_done" and e["stage"] == "generate"][0]
+    assert last["type"] == "job_done" and gen["rung"] == "placeholder shape"
+    assert last["quality"][0]["stage"] == "generate" and "placeholder" in last["quality"][0]["fix"]
 
 
 def test_bug_in_a_stage_keeps_trace_and_cleans_tmp(views, home):

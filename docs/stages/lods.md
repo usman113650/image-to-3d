@@ -17,3 +17,5 @@ the one before. Triangles mirrored in UV and area facing the wrong way are warni
 **Current number** (2026-12-04, PC, 10 regression objects): all pass. `err_ratio` 0.021–0.105 (drill worst),
 so every LOD is at least 10× inside its allowance. LOD3 has 232 (hammer) to 2010 (armchair) triangles. 1–3
 triangles per LOD mirrored in UV on 6 of 10 objects (warning only).
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: no LODs. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

@@ -1074,3 +1074,20 @@ details.advanced[open] > summary .caret {
 .note-text::first-letter {
   text-transform: uppercase;
 }
+
+.quality-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.quality-item.gate {
+  border-color: rgba(242, 184, 75, 0.45);
+}
+.quality-item .fix {
+  color: var(--muted);
+}

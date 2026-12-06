@@ -14,11 +14,17 @@ the diagonal of one (a piece that misses part of the object lets things pass thr
 """
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import numpy as np
 import trimesh
 from scipy.spatial import ConvexHull
 
-from ..stage import Params, Stage, StageError, StageResult, Warn
+from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 from .lods import tris_mesh
 
 MAX_HULLS = {"mobile": 4, "pc": 8, "hero": 16}
@@ -41,17 +47,59 @@ class CollisionParams(Params):
     # `input_p99_pct` of LOD0; coverage is still measured on LOD0.
     input_min_tris: int = 4000
     input_p99_pct: float = 0.5
+    # CoACD runs in its own process and is stopped after this long (R1: on a shapeless generated mesh it ran
+    # for over 16 minutes without ending); the job then falls back to one convex hull with a quality flag.
+    # The regression meshes take 20-60 s.
+    timeout_s: float = 300.0
 
 
-def _decompose(m: trimesh.Trimesh, p: CollisionParams, max_hulls: int):
+def _coacd_parts(V, F, kw: dict):
     import coacd
 
     coacd.set_log_level("error")
-    parts = coacd.run_coacd(coacd.Mesh(np.asarray(m.vertices), np.asarray(m.faces)), threshold=p.concavity,
-                            max_convex_hull=max_hulls, preprocess_mode="auto", merge=True, decimate=False,
-                            mcts_iterations=p.mcts_iterations, mcts_nodes=p.mcts_nodes,
-                            mcts_max_depth=p.mcts_max_depth, resolution=p.resolution, seed=0)
-    return [trimesh.Trimesh(v, f, process=True) for v, f in parts]
+    return coacd.run_coacd(coacd.Mesh(np.asarray(V), np.asarray(F)), **kw)
+
+
+def _coacd_files(src: str, dst: str) -> None:
+    """Child process: read the mesh and settings from src, write the pieces to dst."""
+    d = np.load(src, allow_pickle=False)
+    kw = json.loads(str(d["kw"]))
+    parts = _coacd_parts(d["V"], d["F"], kw)
+    np.savez(dst, n=len(parts), **{f"v{i}": v for i, (v, f) in enumerate(parts)},
+             **{f"f{i}": f for i, (v, f) in enumerate(parts)})
+
+
+def _decompose(m: trimesh.Trimesh, p: CollisionParams, max_hulls: int, work: Path):
+    """CoACD in a child process with a time cap, so a decomposition that never ends can't hold the job."""
+    import importlib.util
+
+    if importlib.util.find_spec("coacd") is None:
+        raise ImportError("coacd")
+    kw = dict(threshold=p.concavity, max_convex_hull=max_hulls, preprocess_mode="auto", merge=True,
+              decimate=False, mcts_iterations=p.mcts_iterations, mcts_nodes=p.mcts_nodes,
+              mcts_max_depth=p.mcts_max_depth, resolution=p.resolution, seed=0)
+    src, dst = work / "coacd_in.npz", work / "coacd_out.npz"
+    np.savez(src, V=np.asarray(m.vertices), F=np.asarray(m.faces), kw=json.dumps(kw))
+    env = dict(os.environ)
+    root = str(Path(__file__).resolve().parents[2])  # the folder that holds the i23d package
+    env["PYTHONPATH"] = root + os.pathsep + env.get("PYTHONPATH", "")
+    code = "import sys; from i23d.stages.collision import _coacd_files; _coacd_files(sys.argv[1], sys.argv[2])"
+    try:
+        r = subprocess.run([sys.executable, "-c", code, str(src), str(dst)], env=env, capture_output=True,
+                           text=True, timeout=p.timeout_s)
+    except subprocess.TimeoutExpired:
+        raise StageError(f"CoACD didn't finish in {p.timeout_s:g} s", "use one convex hull "
+                         "(collision.method=hull), or raise collision.timeout_s") from None
+    finally:
+        src.unlink(missing_ok=True)
+    if r.returncode != 0 or not dst.exists():
+        raise StageError(f"CoACD failed: {(r.stderr or '').strip().splitlines()[-1:] or r.returncode}",
+                         "use one convex hull (collision.method=hull)")
+    d = np.load(dst)
+    parts = [trimesh.Trimesh(d[f"v{i}"], d[f"f{i}"], process=True) for i in range(int(d["n"]))]
+    d.close()
+    dst.unlink(missing_ok=True)
+    return parts
 
 
 def _hull(points) -> trimesh.Trimesh:
@@ -81,6 +129,7 @@ class Collision(Stage):
     version = 2
     Params = CollisionParams
     needs = ("retopo", "bake", "lods")
+    rungs = (Rung("one convex hull", {"method": "hull"}),)
     gates = {"covered_pct": (">=", 98.0), "max_hull_verts": ("<=", 255)}
 
     def run(self, ctx, p: CollisionParams) -> StageResult:
@@ -101,7 +150,7 @@ class Collision(Stage):
         ctx.progress(0.1, "splitting into convex pieces")
         if method == "coacd":
             try:
-                parts = _decompose(src, p, max_hulls)
+                parts = _decompose(src, p, max_hulls, ctx.dir)
             except ImportError:
                 method = "hull"
                 warns.append(Warn("no_coacd", "CoACD isn't installed, so the collision is one convex hull (a "

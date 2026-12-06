@@ -11,3 +11,5 @@ It warns when the object touches the image edge, because part of it may be cut o
 
 **Current number.** Smallest object coverage per asset in the regression table. The gate only checks that
 something was found.
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: background keyed out by colour (border), then no cut-out (the whole image). A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

@@ -34,11 +34,11 @@ def test_cli_run_json(views, home, tmp_path):
     lods = [f"asset_LOD{k}.{f}" for k in (1, 2, 3) for f in ("glb", "obj")]
     assert names == sorted(["asset.glb", "asset.mtl", "asset.obj", "asset_collision.glb", "asset_collision.obj",
                             *lods, *(f"asset_{m}.png" for m in ("ao", "basecolor", "metallic", "normal", "orm",
-                                                                "roughness")), "report.json"])
+                                                                "roughness")), "report.json", "quality.md"])
 
 
 def test_cli_failure_exit_code(views, home):
-    r = subprocess.run([sys.executable, "-m", "i23d.cli", "run", str(views[0]), "--size", "tall",
+    r = subprocess.run([sys.executable, "-m", "i23d.cli", "run", str(views[0]), "--size", "tall", "--strict",
                         "--generator", "placeholder", "--in-process"], capture_output=True, text=True, timeout=60)
     assert r.returncode == 1 and "fix:" in r.stderr
 

@@ -64,7 +64,11 @@ def find_mask(im: Image.Image, method: str) -> tuple[Image.Image, str, list[Warn
                               "was keyed out by colour; this only works on plain backgrounds",
                               "install rembg, or give cut-out PNGs"))
         return mask_border(im), "border", warns
-    raise StageError(f"unknown mask method {method!r}", "use auto, alpha, rembg or border")
+    if method == "none":  # the fallback: the whole image is the object (a plain or tight photo still works)
+        warns.append(Warn("fallback_no_mask", "the object wasn't cut out: the whole image is used",
+                          "give a cut-out PNG, or a photo on a plain background"))
+        return Image.new("L", im.size, 255), "none", warns
+    raise StageError(f"unknown mask method {method!r}", "use auto, alpha, rembg, border or none")
 
 
 def centre_on_square(im: Image.Image, mask: Image.Image, size: int, fill: float) -> tuple[Image.Image, dict]:

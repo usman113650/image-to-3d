@@ -66,3 +66,5 @@ alike; the colour still lines up there (colour_err 0.007 and 0.006). About a qua
 never seen by the four photos (half of the watering can) and is filled from its neighbours. Roughness and
 metal are one value for the whole object, so mixed objects (the hammer's metal head on a wooden handle)
 need a hand edit or per-region materials later.
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: one flat colour: the median colour of the front cut-out. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

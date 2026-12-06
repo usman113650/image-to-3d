@@ -52,3 +52,5 @@ the tools follows a face's natural edge loops. The judgement of "artist-editable
 
 **Reproduce.** `run.py <tool>` for each tool, then `report.py`. Outputs go to `D:\i23d_out\retopo\`; tools
 live in `C:\i23d\tools\`.
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: quad-dominant remesh (pymeshlab decimation, then triangles paired into quads; 95 % quads on the AI-set binoculars). Inside the stage it also replaces AutoRemesher when AutoRemesher is missing, crashes, or fits worse than 1.5 % p99 and the quad-dominant mesh fits at least twice as well. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

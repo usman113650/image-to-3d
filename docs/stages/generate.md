@@ -45,3 +45,5 @@ once per worker), and hy-mini takes 28–32 s (load 55 s). Both peak at 4.9 GB.
 
 **Reproduce.** `run.py <model>` writes the meshes, then `report.py` writes the scores, renders and sheets.
 Outputs go to `D:\i23d_out\bakeoff\`.
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: the single-image model (less memory), then the placeholder shape (an ellipsoid of the cut-out's proportions, no GPU), so the later stages still run and the shape can be retried. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

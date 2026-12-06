@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..size import SizeError, parse_size
-from ..stage import Params, Stage, StageError, StageResult, Warn
+from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 from . import _mesh
 
 AXIS = {"x": 0, "y": 1, "z": 2}
@@ -16,6 +16,7 @@ AXIS = {"x": 0, "y": 1, "z": 2}
 
 class ScaleParams(Params):
     on_floor: bool = True  # lowest point at y = 0, centred in x and z
+    ignore_size: bool = False  # keep the model's scale (the fallback when the given size can't be used)
 
 
 class Scale(Stage):
@@ -25,6 +26,7 @@ class Scale(Stage):
     Params = ScaleParams
     needs = ("generate",)
     gates = {"scale_factor": (">", 0)}
+    rungs = (Rung("keep the model's scale", {"ignore_size": True}),)
 
     def job_inputs(self, job):
         return {"size": job.size}
@@ -33,7 +35,12 @@ class Scale(Stage):
         mesh = _mesh.load(ctx.input("generate").path("mesh"))
         warns: list[Warn] = []
         ext = mesh.bounds[1] - mesh.bounds[0]
-        if ctx.job.size:
+        if ctx.job.size and p.ignore_size:
+            factor = 1.0
+            data = {"size": None}
+            warns.append(Warn("fallback_size_ignored", f"the size {ctx.job.size!r} couldn't be used, so the mesh "
+                              "keeps the model's scale", "check the size, e.g. --size \"90 cm tall\""))
+        elif ctx.job.size:
             try:
                 size = parse_size(ctx.job.size)
             except SizeError as e:

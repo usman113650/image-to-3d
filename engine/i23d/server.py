@@ -45,6 +45,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .job import Job, default_home
 from .size import SizeError, parse_size
+from .stage import finite
 from .stages.ingest import IMAGE_EXT
 
 VIEWS = ("front", "right", "back", "left")
@@ -297,11 +298,12 @@ def result_of(pid: str, root: Path) -> dict | None:
     rep = _report(root)
     if rep is None:
         return None
+    rep = finite(rep)  # a report written before R1 can hold NaN, which the JSON response can't carry
     base = f"/api/projects/{pid}/file"
     stages = {}
     for sid, s in rep["stages"].items():
         files, preview = _stage_files(Path(s["dir"]))
-        stages[sid] = {**{k: s[k] for k in ("seconds", "cached", "metrics", "warnings")},
+        stages[sid] = {**{k: s[k] for k in ("seconds", "cached", "metrics", "warnings")}, "rung": s.get("rung"),
                        "files": {k: f"{base}/{sid}/{v}" for k, v in files.items()},
                        "preview": f"{base}/{sid}/{preview}" if preview else None}
     out = {Path(f).name: f"{base}/out/{Path(f).name}" for f in rep.get("files", [])}
@@ -316,7 +318,7 @@ def result_of(pid: str, root: Path) -> dict | None:
     if stages.get("uv", {}).get("preview"):
         maps["uv_layout"] = stages["uv"]["preview"]
     return {"stages": stages, "files": out, "model": model, "lods": [u for _, u in lods], "collision": collision,
-            "maps": maps, "job": rep.get("job", {})}
+            "maps": maps, "job": rep.get("job", {}), "quality": rep.get("quality", [])}
 
 
 def quad_edges(obj: Path) -> dict:

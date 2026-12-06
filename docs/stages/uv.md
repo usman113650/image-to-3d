@@ -28,3 +28,5 @@ pack worst (apple, armchair 0.59). 10–100 s per object, mostly packing.
 
 **Fill.** 0.70 isn't met on 7 of 10. More fill needs straighter charts (more seams) or a better packer.
 Small objects already get more density than the target, because 512 px is the minimum texture.
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: box projection without Blender: each polygon along the axis nearest its normal, then the same density pass and packer. More seams and some stretch on slanted faces. Before any rung: polygons the flattening collapsed or mirrored get a chart of their own, and every chart is brought to one texel density (this fixed "charts don't fit the square" on drill, lantern and tin can, and the flip on tv). A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

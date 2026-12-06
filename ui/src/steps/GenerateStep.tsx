@@ -11,6 +11,7 @@ interface Row {
   message?: string;
   fraction?: number;
   summary?: string;
+  flagged?: boolean; // fell back, or missed a check (shown in the review)
 }
 
 // Rough share of the total time each stage takes on the GTX 1070, for the overall bar only.
@@ -71,11 +72,19 @@ export default function GenerateStep({ info, project, onDone, onRefresh, onBack,
       } else if (e.type === "stage_start" && e.stage) {
         setRows((r) => ({ ...r, [e.stage!]: { status: "running", fraction: 0 } }));
       } else if (e.type === "progress" && e.stage) {
-        setRows((r) => ({ ...r, [e.stage!]: { ...r[e.stage!], status: "running", fraction: e.fraction, message: e.message } }));
+        // a progress event can arrive after the stage finished (seen in the R1 runs): ignore it then
+        setRows((r) => (r[e.stage!]?.status === "done" ? r
+          : { ...r, [e.stage!]: { ...r[e.stage!], status: "running", fraction: e.fraction, message: e.message } }));
       } else if (e.type === "preview") {
         setRough((n) => n + 1);
+      } else if (e.type === "fallback" && e.stage) {
+        setRows((r) => ({ ...r, [e.stage!]: { ...r[e.stage!], status: "running", fraction: 0, message: `${e.error}; trying ${e.next} instead` } }));
       } else if (e.type === "stage_done" && e.stage) {
-        setRows((r) => ({ ...r, [e.stage!]: { status: "done", cached: e.cached, seconds: e.seconds, summary: summary(e.stage!, e.metrics) } }));
+        const s = summary(e.stage!, e.metrics);
+        setRows((r) => ({ ...r, [e.stage!]: { status: "done", cached: e.cached, seconds: e.seconds,
+          summary: e.rung ? `Used the fallback: ${e.rung}${s ? ` · ${s}` : ""}` : s } }));
+      } else if (e.type === "quality" && e.stage) {
+        setRows((r) => ({ ...r, [e.stage!]: { ...r[e.stage!], flagged: true } }));
       } else if (e.type === "job_failed") {
         if (e.stage) setRows((r) => ({ ...r, [e.stage!]: { ...r[e.stage!], status: "failed" } }));
         setFinal(e);
@@ -198,13 +207,13 @@ export default function GenerateStep({ info, project, onDone, onRefresh, onBack,
           {order.map((s) => {
             const r = rows[s] ?? { status: "pending" as Status };
             return (
-              <div key={s} className={`stage-row ${r.status}`}>
+              <div key={s} className={`stage-row ${r.status} ${r.flagged ? "flagged" : ""}`}>
                 <span className={`dot ${r.status === "running" ? "" : r.status}`} style={r.status === "running" ? { color: "var(--accent)" } : undefined}>
                   {r.status === "running" ? <Spinner size={20} /> : r.status === "done" ? <Icon name="check" size={14} stroke={2.6} />
                     : r.status === "failed" ? <Icon name="x" size={13} stroke={2.6} /> : null}
                 </span>
                 <div style={{ minWidth: 0 }}>
-                  <div className="title">{title(s)}</div>
+                  <div className="title">{title(s)}{r.flagged && <span className="badge warn" style={{ marginLeft: 8 }}>check in review</span>}</div>
                   {r.status === "running" && (
                     <div className="col" style={{ gap: 6, marginTop: 4 }}>
                       {r.message && <div className="msg">{r.message}</div>}

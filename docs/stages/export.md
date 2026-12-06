@@ -30,3 +30,5 @@ per object.
 otherwise), so a `.obj` looks wrong in Blender until those nodes are set to Non-Color: a warning, not a
 failure. Only Blender was tested as the importer; Unity, Unreal and Godot are not checked yet. LODs are
 separate files; engines that want one file with LOD groups need a combined export (not built).
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: .glb and .obj without Blender: no .fbx, tangents left to the engine (MikkTSpace, as the bake used), files read back with trimesh, validator only if Node.js is there. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

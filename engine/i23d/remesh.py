@@ -143,3 +143,76 @@ def autoremesh(cleaned: Cleaned, target_quads: int, work: Path, exe: str, tolera
         knob = max(50, round(knob * target_quads / len(F)))
     _, V, F = best
     return Remeshed(verts=V / cleaned.scale + cleaned.centre, faces=F, tries=log)
+
+
+# ---------------------------------------------------------------- last resort: quad-dominant
+
+def pair_quads(V: np.ndarray, T: np.ndarray, max_bend_deg: float = 30.0) -> list[list[int]]:
+    """Join triangles two by two across shared edges into quads, best pairs first; unpaired triangles stay.
+    A pair is allowed when the two triangles bend less than `max_bend_deg` and the quad is convex. The score
+    prefers right angles (corners near 90 degrees), which keeps the quads square enough to edit."""
+    V = np.asarray(V, np.float64)
+    T = np.asarray(T, np.int64)
+    n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)
+    edges: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    for t, tri in enumerate(T):
+        for k in range(3):
+            a, b = int(tri[k]), int(tri[(k + 1) % 3])
+            edges.setdefault((min(a, b), max(a, b)), []).append((t, k))
+    cand = []
+    cos_bend = np.cos(np.radians(max_bend_deg))
+    for (a, b), uses in edges.items():
+        if len(uses) != 2:
+            continue
+        (t1, k1), (t2, k2) = uses
+        if float(n[t1] @ n[t2]) < cos_bend:
+            continue
+        # quad: t1's corners starting after the shared edge, then t2's opposite corner
+        x = int(T[t1][(k1 + 2) % 3])
+        y = int(T[t2][(k2 + 2) % 3])
+        q = [int(T[t1][k1]), y, int(T[t1][(k1 + 1) % 3]), x]  # a, opposite-in-t2, b, opposite-in-t1
+        P = V[q]
+        e_prev = P - np.roll(P, 1, 0)
+        e_next = np.roll(P, -1, 0) - P
+        cr = np.cross(e_prev, e_next) @ (n[t1] + n[t2])
+        if (cr <= 0).any():
+            continue  # not convex
+        cosang = (-(e_prev * e_next).sum(1)) / np.maximum(
+            np.linalg.norm(e_prev, axis=1) * np.linalg.norm(e_next, axis=1), 1e-30)
+        cand.append((float(np.abs(cosang).max()), t1, t2, q))
+    cand.sort(key=lambda c: c[0])
+    used = np.zeros(len(T), bool)
+    out = []
+    for _, t1, t2, q in cand:
+        if used[t1] or used[t2]:
+            continue
+        used[t1] = used[t2] = True
+        out.append(q)
+    out += [T[t].tolist() for t in np.flatnonzero(~used)]
+    return out
+
+
+def quad_dominant(cleaned: Cleaned, target_quads: int) -> Remeshed:
+    """The retopo stage's last resort, which always gives a mesh: the cleaned high-poly decimated to twice the
+    quad budget in triangles, then paired into quads (pair_quads). Mostly quads, some triangles, irregular
+    flow; it keeps the shape, which a failed quad remesh may not."""
+    import pymeshlab as ml
+
+    ref = cleaned.reference
+    ms = ml.MeshSet()
+    ms.add_mesh(ml.Mesh(vertex_matrix=np.asarray(ref.vertices, np.float64),
+                        face_matrix=np.asarray(ref.faces, np.int32)))
+    ms.meshing_decimation_quadric_edge_collapse(targetfacenum=max(2 * int(target_quads), 200), qualitythr=0.6,
+                                                preservenormal=True, preservetopology=True,
+                                                optimalplacement=True, planarquadric=True)
+    ms.meshing_remove_unreferenced_vertices()
+    V, T = ms.current_mesh().vertex_matrix(), ms.current_mesh().face_matrix()
+    try:  # MeshLab's pairing gave 95 % quads on the AI-set binoculars, ours 64 %; ours is the spare
+        ms.meshing_tri_to_quad_dominant(level=0)
+        F = [list(map(int, p)) for p in ms.current_mesh().polygonal_face_list()]
+        V = ms.current_mesh().vertex_matrix()
+    except Exception:  # pymeshlab.PyMeshLabException, MemoryError
+        F = pair_quads(V, T)
+    return Remeshed(verts=np.asarray(V, np.float64), faces=F, tries=[{"target": int(target_quads),
+                                                                      "faces": len(F), "method": "quad-dominant"}])
