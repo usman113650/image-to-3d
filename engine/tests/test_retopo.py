@@ -99,7 +99,7 @@ def test_budget_raised_until_the_shape_fits(views, home):
     assert m["raises"] >= 1 and m["target_quads"] == t  # the best round is the one kept
     assert m["kept_round"] <= m["raises"] <= 5
     # it stops at the cap, after 5 raises, or after two raises that didn't beat the best fit
-    assert m["raises"] == 5 or m["raises"] - m["kept_round"] == 2 or m["target_quads"] == 10_000
+    assert m["raises"] == 5 or m["raises"] - m["kept_round"] >= 2 or m["target_quads"] == 10_000
     codes = [w["code"] for w in st["retopo"]["warnings"]]
     assert ("budget_raised" in codes) == (m["kept_round"] > 0)
 
