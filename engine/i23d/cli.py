@@ -143,6 +143,21 @@ def find_app_browser() -> str | None:
     return None
 
 
+def window_size(webview, want=(1440, 920)) -> tuple[int, int, bool]:
+    """The window's size in the screen's own units (pywebview's): the wanted size if the screen has room for
+    it with a margin for the taskbar, else 90 % of the screen, opened maximised (a 1920x1080 screen at 150 %
+    scaling is 1280x720, smaller than the wanted size: the title bar and buttons were off screen)."""
+    try:
+        sc = webview.screens[0]
+        sw, sh = int(sc.width), int(sc.height)
+    except Exception:
+        return want[0], want[1], True
+    big = sw >= want[0] + 40 and sh >= want[1] + 80
+    if big:
+        return want[0], want[1], True
+    return int(sw * 0.9), int(sh * 0.85), False
+
+
 def native_window(url: str) -> bool:
     """A native window through pywebview (BSD) on Microsoft's WebView2 runtime, which Windows 11 ships even
     where the Edge browser was removed. Blocks until the window is closed. False if either is missing."""
@@ -151,7 +166,8 @@ def native_window(url: str) -> bool:
     except ImportError:
         return False
     try:
-        webview.create_window("Image to 3D", url, width=1440, height=920, min_size=(1000, 700))
+        w, h, big = window_size(webview)
+        webview.create_window("Image to 3D", url, width=w, height=h, min_size=(900, 600), maximized=not big)
         webview.start(gui="edgechromium" if sys.platform == "win32" else None, private_mode=False)
         return True
     except Exception as e:  # no WebView2 runtime (pywebview would fall back to the old IE engine): don't use it
