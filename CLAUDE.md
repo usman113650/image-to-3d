@@ -1,13 +1,14 @@
 # CLAUDE.md
 
-Rules for every Claude Code session working on this repo. The plan is `docs/PLAN.md`; read it before
-starting a milestone.
+Rules for every Claude Code session working on this repo. The current plan is `docs/PLAN2.md` (refinement, milestones R0–R6; v1 was
+`docs/PLAN.md`, done through M10); read it before starting a milestone.
 
 ## What this is
 Images of an object → a production-ready asset (quads, real-size budget, clean UVs, baked maps, PBR),
 exported as `.glb` / `.fbx` / `.obj`. Front half: a pretrained shape generator behind one
 `generate(images, hints) → raw_mesh` interface. Back half: deterministic finishing (scale, repair,
-retopo, UV, bake, materials, LODs, export), largely through headless Blender.
+retopo, UV, bake, materials, LODs, export). v1 used headless Blender for UV, bake, LODs and FBX; PLAN2 (R4)
+removes it, so the app must not need Blender or Node. Blender stays a test tool only.
 
 ## Target machine (the only one that matters)
 GTX 1070 8 GB (Pascal, sm_61), Ryzen 5 2600, 16 GB RAM, Windows 11.
@@ -15,8 +16,8 @@ GTX 1070 8 GB (Pascal, sm_61), Ryzen 5 2600, 16 GB RAM, Windows 11.
 * fp32 on GPU (Pascal fp16 is very slow). One model loaded at a time.
 * No flash-attention or bf16-only code paths.
 * Python env and model weights live on C: (SSD). Code, projects and outputs live on D: (HDD).
-* Cloud sessions have no GPU. Anything that needs the GPU or Blender runs on the user's PC through a
-  Remote Control session.
+* All work runs on the user's PC in a Remote Control session (user, 2026-12-06): no cloud sessions.
+  GPU-heavy runs only when the user says the PC is free.
 
 ## How we work
 1. One milestone per thread, one PR per change. The user merges.
@@ -33,7 +34,7 @@ GTX 1070 8 GB (Pascal, sm_61), Ryzen 5 2600, 16 GB RAM, Windows 11.
 9. Say plainly what is unverified.
 
 ## Layout (grows as milestones land)
-* `docs/PLAN.md`: the plan and milestones
+* `docs/PLAN2.md`: the current plan and milestones (`docs/PLAN.md`: v1, done)
 * `scripts/doctor.py`: machine check (stdlib only)
 * `engine/`: Python pipeline (stages, cache, worker, CLI) from M3
 * `ui/`: React + three.js web UI from M8
