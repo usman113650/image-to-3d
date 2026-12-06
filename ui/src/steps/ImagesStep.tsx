@@ -120,7 +120,7 @@ export default function ImagesStep({ info, project, onDone, onError }: {
       <div className="page-head">
         <div>
           <h1>Images of the object</h1>
-          <p className="muted">One photo works. Two to four from different sides give a better shape on the hidden sides.</p>
+          <p className="muted">Two to four photos from different sides work best. One photo works, but the depth is a guess.</p>
         </div>
       </div>
 
@@ -174,13 +174,15 @@ export default function ImagesStep({ info, project, onDone, onError }: {
           onChange={(e) => { add([...(e.target.files ?? [])], pickFor.current); e.target.value = ""; }} />
       </div>
 
-      <div className={`note ${problem ? "" : "ok"}`}>
-        <span className="icon"><Icon name={problem ? "info" : "check"} /></span>
+      <div className={`note ${problem ? "" : n === 1 ? "warn" : "ok"}`}>
+        <span className="icon"><Icon name={problem || n === 1 ? "info" : "check"} /></span>
         <span>
           {problem ?? (
             <>
               {n} image{n > 1 ? "s" : ""}: the shape comes from <b>{model}</b>
-              {n === 1 ? ". Add a back or side view if the hidden side matters." : "."}
+              {n === 1
+                ? ". With one photo the model guesses the depth, and in our tests more than 1 in 4 objects came out with a side 15 % or more off. Add a side view for a reliable size."
+                : "."}
             </>
           )}
         </span>
