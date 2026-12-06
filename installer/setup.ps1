@@ -10,7 +10,9 @@ without a yes, and the size is shown first. Already-installed parts are left as 
 pinned: CUDA 12.6, the last line for Pascal GPUs such as the GTX 1070).
 #>
 param([switch]$CheckOnly, [switch]$Yes)
-$ErrorActionPreference = "Stop"
+# "Continue", not "Stop": Windows PowerShell 5.1 turns anything a program writes to stderr (git and uv progress,
+# a Python traceback from a failed check) into a terminating error under "Stop". Each install checks its exit code.
+$ErrorActionPreference = "Continue"
 $App = $PSScriptRoot
 $Root = if ($env:I23D_ROOT) { $env:I23D_ROOT } else { "C:\i23d" }
 $Venv = "$Root\venv"
@@ -25,6 +27,16 @@ $missing = @()
 function Say($ok, $what, $detail) {
     $mark = if ($ok) { "[ok]     " } else { "[missing]" }
     Write-Host ("{0} {1}  {2}" -f $mark, $what, $detail)
+}
+
+function Probe($code) {
+    # Runs a Python check and returns what it prints (nothing if the import fails).
+    try { return (& $Py -c $code 2>$null) } catch { return $null }
+}
+
+function Check($what) {
+    # After an install command: say plainly if it failed, so the summary isn't the only clue.
+    if ($LASTEXITCODE -ne 0) { Write-Host "  ! $what failed (exit code $LASTEXITCODE); run setup again or see above" }
 }
 
 function Ask($question) {
@@ -44,7 +56,7 @@ function Find-Uv {
 Write-Host "Image to 3D setup check ($Root)`n"
 
 # 1. GPU (information only: the app needs an NVIDIA GPU with 6 GB or more)
-$gpu = & nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>$null
+$gpu = try { & nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>$null } catch { $null }
 Say ([bool]$gpu) "NVIDIA GPU" ($(if ($gpu) { $gpu } else { "not found; the shape models need one" }))
 
 # 2. uv (installs Python and the packages)
@@ -64,7 +76,7 @@ if (-not $uv) {
 # 3. Python env with the pinned PyTorch
 $torchOk = $false
 if (Test-Path $Py) {
-    $tv = & $Py -c "import torch; print(torch.__version__, torch.cuda.is_available())" 2>$null
+    $tv = Probe "import torch; print(torch.__version__, torch.cuda.is_available())"
     $torchOk = $tv -match '^2\.14\.\d\+cu126'
     Say $torchOk "Python env + PyTorch" "$Venv ($tv)"
 } else {
@@ -76,30 +88,34 @@ if (-not $torchOk) {
         if (-not (Test-Path $Py)) { & $uv venv --python 3.12 $Venv }
         Set-Content "$Root\constraints.txt" "torch==2.14.1+cu126`ntorchvision==0.29.1+cu126"
         & $uv pip install --python $Py --index-url $TorchIndex --extra-index-url https://pypi.org/simple "torch==2.14.1+cu126" "torchvision==0.29.1+cu126"
+        Check "PyTorch install"
     }
 }
 
 # 4. The app's packages (exact versions from the tested env)
 if (Test-Path $Py) {
-    $pk = & $Py -c "import fastapi, uvicorn, diffusers, transformers, trimesh, coacd, rembg, pymeshlab; print('ok')" 2>$null
+    $pk = Probe "import fastapi, uvicorn, diffusers, transformers, trimesh, coacd, rembg, pymeshlab; print('ok')"
     Say ($pk -eq "ok") "App packages" ""
     if ($pk -ne "ok") {
         $missing += "packages"
         if ($uv -and (Ask "Install the app's Python packages (about 600 MB)?")) {
             & $uv pip install --python $Py -c "$Root\constraints.txt" --extra-index-url $TorchIndex -r "$App\requirements.lock.txt"
+            Check "package install"
         }
     }
 }
 
 # 4b. Native app window: pywebview on Microsoft's WebView2 runtime (part of Windows 11, even without Edge)
 if (Test-Path $Py) {
-    $wv = & $Py -c "import webview; print('ok')" 2>$null
+    $wv = Probe "import webview; print('ok')"
     $rt = Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue
     if (-not $rt) { $rt = Get-ItemProperty "HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue }
     Say ([bool]$rt) "WebView2 runtime" ($(if ($rt) { $rt.pv } else { "not found: the app opens in a browser instead" }))
     Say ($wv -eq "ok") "App window (pywebview)" ""
+    if ($wv -ne "ok") { $missing += "pywebview" }
     if ($wv -ne "ok" -and $uv -and (Ask "Install pywebview for the app's own window (about 5 MB)?")) {
         & $uv pip install --python $Py -c "$Root\constraints.txt" pywebview
+        Check "pywebview install"
     }
 }
 
@@ -112,7 +128,9 @@ if (-not $hyOk) {
     if ($git -and (Ask "Download the Hunyuan3D-2 code (about 60 MB, GitHub)?")) {
         New-Item -ItemType Directory -Force $Third | Out-Null
         & git clone --filter=blob:none https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git "$Third\Hunyuan3D-2"
+        Check "Hunyuan3D-2 download"
         & git -C "$Third\Hunyuan3D-2" checkout $HyCommit
+        Check "Hunyuan3D-2 checkout"
     } elseif (-not $git) { Write-Host "          needs git: winget install Git.Git" }
 }
 
@@ -130,6 +148,7 @@ if (-not ($mvOk -and $vaeOk -and $miniOk)) {
         if (-not ($mvOk -and $vaeOk)) { $sets += "hy-mv" }
         if (-not $miniOk) { $sets += "hy-mini" }
         & $Py "$App\download_models.py" @sets
+        Check "model download"
     }
 }
 
@@ -141,6 +160,7 @@ if (-not $blOk) {
     $missing += "blender"
     if (Ask "Install Blender 4.5 LTS with winget (about 400 MB)?") {
         & winget install --id BlenderFoundation.Blender.LTS.4.5 --exact --accept-package-agreements --accept-source-agreements
+        Check "Blender install"
     }
 }
 
@@ -151,6 +171,7 @@ if (-not $node) {
     $missing += "node"
     if (Ask "Install Node.js LTS with winget (about 30 MB)?") {
         & winget install --id OpenJS.NodeJS.LTS --exact --accept-package-agreements --accept-source-agreements
+        Check "Node.js install"
     }
 }
 
