@@ -1,0 +1,75 @@
+{
+ "id": "tin_can",
+ "name": "Can Rusted",
+ "class": "simple cylinder",
+ "size_hint": "about 15 cm tall",
+ "real_size_m": {
+  "x": 0.1245,
+  "y": 0.1247,
+  "z": 0.1514
+ },
+ "organic": false,
+ "source": {
+  "set": "bulk",
+  "polyhaven_id": "can_rusted",
+  "page": "https://polyhaven.com/a/can_rusted",
+  "authors": [
+   "Rahul Chaudhary"
+  ],
+  "license": "CC0",
+  "files_hash": "df29f732f300aa0bbd6da5081ef7a6902397f551",
+  "dimensions_mm": [
+   124.53292682766914,
+   124.67572093009949,
+   151.37778513599187
+  ],
+  "polycount": 3520
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 1908,
+  "tris": 3520,
+  "sha256": "08dbb2dd6361547fd352651213f3141de3581ac7f618def3826cef037d0c0c60",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh",
+  "albedo_views": [
+   "gt/albedo/turn_000.png",
+   "gt/albedo/turn_045.png",
+   "gt/albedo/turn_090.png",
+   "gt/albedo/turn_135.png",
+   "gt/albedo/turn_180.png",
+   "gt/albedo/turn_225.png",
+   "gt/albedo/turn_270.png",
+   "gt/albedo/turn_315.png",
+   "gt/albedo/view_AI_multi_00_front.png",
+   "gt/albedo/view_AI_multi_01_right.png",
+   "gt/albedo/view_AI_multi_02_back.png",
+   "gt/albedo/view_AI_multi_03_left.png",
+   "gt/albedo/view_AI_one_image_00.png"
+  ],
+  "albedo_note": "true base colour (no light), undeformed object, 512 px; cameras in ai_render.json gt_views"
+ },
+ "inputs": {
+  "AI_one_image": [
+   "inputs/AI_one_image/00.png"
+  ],
+  "AI_multi": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/01_right.png",
+   "inputs/AI_multi/02_back.png",
+   "inputs/AI_multi/03_left.png"
+  ],
+  "AI_two_views": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/02_back.png"
+  ]
+ },
+ "truth_views": [
+  "AI_multi/00_front.png",
+  "AI_one_image/00.png"
+ ],
+ "faults": "ai_render.json views: camera, lens, light, shape change, extra detail, 2D post",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

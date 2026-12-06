@@ -1,0 +1,75 @@
+{
+ "id": "wet_floor_sign",
+ "name": "Wet Floor Sign 01",
+ "class": "A-frame, thin panels",
+ "size_hint": "about 63 cm tall",
+ "real_size_m": {
+  "x": 0.3001,
+  "y": 0.3585,
+  "z": 0.6295
+ },
+ "organic": false,
+ "source": {
+  "set": "bulk",
+  "polyhaven_id": "WetFloorSign_01",
+  "page": "https://polyhaven.com/a/WetFloorSign_01",
+  "authors": [
+   "Fran Calvente"
+  ],
+  "license": "CC0",
+  "files_hash": "79eb7de75bfe5924b67412f11e3e63c8abb82593",
+  "dimensions_mm": [
+   300.0548481941223,
+   358.5093021392822,
+   629.5440040994436
+  ],
+  "polycount": 228
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 254,
+  "tris": 228,
+  "sha256": "18f79fdf9b9794c6563b76016d903a90825d0c1f80dddfa0e8515968ebb2328d",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh",
+  "albedo_views": [
+   "gt/albedo/turn_000.png",
+   "gt/albedo/turn_045.png",
+   "gt/albedo/turn_090.png",
+   "gt/albedo/turn_135.png",
+   "gt/albedo/turn_180.png",
+   "gt/albedo/turn_225.png",
+   "gt/albedo/turn_270.png",
+   "gt/albedo/turn_315.png",
+   "gt/albedo/view_AI_multi_00_front.png",
+   "gt/albedo/view_AI_multi_01_right.png",
+   "gt/albedo/view_AI_multi_02_back.png",
+   "gt/albedo/view_AI_multi_03_left.png",
+   "gt/albedo/view_AI_one_image_00.png"
+  ],
+  "albedo_note": "true base colour (no light), undeformed object, 512 px; cameras in ai_render.json gt_views"
+ },
+ "inputs": {
+  "AI_one_image": [
+   "inputs/AI_one_image/00.png"
+  ],
+  "AI_multi": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/01_right.png",
+   "inputs/AI_multi/02_back.png",
+   "inputs/AI_multi/03_left.png"
+  ],
+  "AI_two_views": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/02_back.png"
+  ]
+ },
+ "truth_views": [
+  "AI_multi/00_front.png",
+  "AI_one_image/00.png"
+ ],
+ "faults": "ai_render.json views: camera, lens, light, shape change, extra detail, 2D post",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

@@ -1,0 +1,75 @@
+{
+ "id": "hammer",
+ "name": "Cross Pein Hammer",
+ "class": "long thin tool",
+ "size_hint": "about 30 cm long",
+ "real_size_m": {
+  "x": 0.0991,
+  "y": 0.0243,
+  "z": 0.3002
+ },
+ "organic": false,
+ "source": {
+  "set": "regression",
+  "polyhaven_id": "cross_pein_hammer",
+  "page": "https://polyhaven.com/a/cross_pein_hammer",
+  "authors": [
+   "Tics"
+  ],
+  "license": "CC0",
+  "files_hash": "a92f2d9be69db49e6aacc1cef8c38d88f80a14a5",
+  "dimensions_mm": [
+   99.07165542244911,
+   24.275743402540684,
+   300.2498894929886
+  ],
+  "polycount": 2124
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 1432,
+  "tris": 2124,
+  "sha256": "7b7745bc76781e851cd3d58fab41085cd832c2d485d942e73972e2c9d71002a6",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh",
+  "albedo_views": [
+   "gt/albedo/turn_000.png",
+   "gt/albedo/turn_045.png",
+   "gt/albedo/turn_090.png",
+   "gt/albedo/turn_135.png",
+   "gt/albedo/turn_180.png",
+   "gt/albedo/turn_225.png",
+   "gt/albedo/turn_270.png",
+   "gt/albedo/turn_315.png",
+   "gt/albedo/view_AI_multi_00_front.png",
+   "gt/albedo/view_AI_multi_01_right.png",
+   "gt/albedo/view_AI_multi_02_back.png",
+   "gt/albedo/view_AI_multi_03_left.png",
+   "gt/albedo/view_AI_one_image_00.png"
+  ],
+  "albedo_note": "true base colour (no light), undeformed object, 512 px; cameras in ai_render.json gt_views"
+ },
+ "inputs": {
+  "AI_one_image": [
+   "inputs/AI_one_image/00.png"
+  ],
+  "AI_multi": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/01_right.png",
+   "inputs/AI_multi/02_back.png",
+   "inputs/AI_multi/03_left.png"
+  ],
+  "AI_two_views": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/02_back.png"
+  ]
+ },
+ "truth_views": [
+  "AI_multi/00_front.png",
+  "AI_one_image/00.png"
+ ],
+ "faults": "ai_render.json views: camera, lens, light, shape change, extra detail, 2D post",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

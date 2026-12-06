@@ -1,0 +1,250 @@
+{
+ "about": "R0 AI-like test set: every regression and bulk object rendered with the faults AI images have (views that disagree in angle, lens, shape, detail and light), so ground truth exists. Built by scripts/ai/build.py from each source set's raw files; the ground-truth mesh is the source set's gt/mesh.glb. Real AI images are used only to tune the fault strength by eye (compare_sheet.jpg), never scored.",
+ "objects": [
+  {
+   "id": "drill",
+   "from": "regression",
+   "class": "hard-surface, asymmetric",
+   "size_hint": "about 19 cm tall",
+   "organic": false
+  },
+  {
+   "id": "hammer",
+   "from": "regression",
+   "class": "long thin tool",
+   "size_hint": "about 30 cm long",
+   "organic": false
+  },
+  {
+   "id": "tv",
+   "from": "regression",
+   "class": "boxy, flat panels",
+   "size_hint": "about 60 cm wide",
+   "organic": false
+  },
+  {
+   "id": "vase",
+   "from": "regression",
+   "class": "round / lathe",
+   "size_hint": "about 40 cm tall",
+   "organic": false
+  },
+  {
+   "id": "watering_can",
+   "from": "regression",
+   "class": "thin spout, handle hole, open top",
+   "size_hint": "about 45 cm long",
+   "organic": false
+  },
+  {
+   "id": "bucket",
+   "from": "regression",
+   "class": "open container with cavity",
+   "size_hint": "about 55 cm tall",
+   "organic": false
+  },
+  {
+   "id": "bust",
+   "from": "regression",
+   "class": "organic, face",
+   "size_hint": "about 52 cm tall",
+   "organic": true
+  },
+  {
+   "id": "school_chair",
+   "from": "regression",
+   "class": "thin tubes",
+   "size_hint": "about 1 m tall",
+   "organic": false
+  },
+  {
+   "id": "armchair",
+   "from": "regression",
+   "class": "large, soft + carved wood",
+   "size_hint": "about 1.07 m tall",
+   "organic": false
+  },
+  {
+   "id": "apple",
+   "from": "regression",
+   "class": "small smooth organic",
+   "size_hint": "about 10 cm wide",
+   "organic": true
+  },
+  {
+   "id": "barrel",
+   "from": "bulk",
+   "class": "round / lathe, metal drum",
+   "size_hint": "about 88 cm tall",
+   "organic": false
+  },
+  {
+   "id": "camera",
+   "from": "bulk",
+   "class": "small hard-surface, lens",
+   "size_hint": "about 26 cm long",
+   "organic": false
+  },
+  {
+   "id": "cash_register",
+   "from": "bulk",
+   "class": "boxy, keys and drawer",
+   "size_hint": "about 62 cm tall",
+   "organic": false
+  },
+  {
+   "id": "nightstand",
+   "from": "bulk",
+   "class": "boxy furniture, drawers, legs",
+   "size_hint": "about 70 cm tall",
+   "organic": false
+  },
+  {
+   "id": "green_chair",
+   "from": "bulk",
+   "class": "upholstered chair",
+   "size_hint": "about 106 cm tall",
+   "organic": false
+  },
+  {
+   "id": "lantern",
+   "from": "bulk",
+   "class": "thin frame, glass, handle hole",
+   "size_hint": "about 29 cm tall",
+   "organic": false
+  },
+  {
+   "id": "megaphone",
+   "from": "bulk",
+   "class": "cone with handle",
+   "size_hint": "about 37 cm long",
+   "organic": false
+  },
+  {
+   "id": "ottoman",
+   "from": "bulk",
+   "class": "soft, tufted",
+   "size_hint": "about 88 cm wide",
+   "organic": false
+  },
+  {
+   "id": "rocking_chair",
+   "from": "bulk",
+   "class": "thin curved rails and spindles",
+   "size_hint": "about 99 cm tall",
+   "organic": false
+  },
+  {
+   "id": "school_desk",
+   "from": "bulk",
+   "class": "table on thin tube legs",
+   "size_hint": "about 88 cm tall",
+   "organic": false
+  },
+  {
+   "id": "ukulele",
+   "from": "bulk",
+   "class": "thin neck, flat body",
+   "size_hint": "about 53 cm tall",
+   "organic": false
+  },
+  {
+   "id": "wet_floor_sign",
+   "from": "bulk",
+   "class": "A-frame, thin panels",
+   "size_hint": "about 63 cm tall",
+   "organic": false
+  },
+  {
+   "id": "wrench",
+   "from": "bulk",
+   "class": "flat thin tool",
+   "size_hint": "about 25 cm long",
+   "organic": false
+  },
+  {
+   "id": "alarm_clock",
+   "from": "bulk",
+   "class": "small round with bells and legs",
+   "size_hint": "about 17 cm tall",
+   "organic": false
+  },
+  {
+   "id": "spray_bottle",
+   "from": "bulk",
+   "class": "jug with screw cap",
+   "size_hint": "about 32 cm tall",
+   "organic": false
+  },
+  {
+   "id": "blowtorch",
+   "from": "bulk",
+   "class": "metal tool, nozzle and knob",
+   "size_hint": "about 26 cm long",
+   "organic": false
+  },
+  {
+   "id": "binoculars",
+   "from": "bulk",
+   "class": "twin tubes",
+   "size_hint": "about 29 cm long",
+   "organic": false
+  },
+  {
+   "id": "boombox",
+   "from": "bulk",
+   "class": "boxy with handle",
+   "size_hint": "about 72 cm wide",
+   "organic": false
+  },
+  {
+   "id": "brass_pot",
+   "from": "bulk",
+   "class": "round metal container",
+   "size_hint": "about 29 cm tall",
+   "organic": false
+  },
+  {
+   "id": "bull_head",
+   "from": "bulk",
+   "class": "organic sculpture, horns",
+   "size_hint": "about 43 cm tall",
+   "organic": true
+  },
+  {
+   "id": "tin_can",
+   "from": "bulk",
+   "class": "simple cylinder",
+   "size_hint": "about 15 cm tall",
+   "organic": false
+  },
+  {
+   "id": "elephant",
+   "from": "bulk",
+   "class": "small organic figurine",
+   "size_hint": "about 11 cm long",
+   "organic": true
+  },
+  {
+   "id": "shark",
+   "from": "bulk",
+   "class": "organic statue, fins",
+   "size_hint": "about 76 cm long",
+   "organic": true
+  },
+  {
+   "id": "cardboard_box",
+   "from": "bulk",
+   "class": "box with open flaps",
+   "size_hint": "about 34 cm tall",
+   "organic": false
+  },
+  {
+   "id": "bar_stool",
+   "from": "bulk",
+   "class": "stool on thin legs",
+   "size_hint": "about 75 cm tall",
+   "organic": false
+  }
+ ]
+}

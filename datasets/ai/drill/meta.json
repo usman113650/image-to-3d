@@ -1,0 +1,75 @@
+{
+ "id": "drill",
+ "name": "Drill 01",
+ "class": "hard-surface, asymmetric",
+ "size_hint": "about 19 cm tall",
+ "real_size_m": {
+  "x": 0.1829,
+  "y": 0.0524,
+  "z": 0.1851
+ },
+ "organic": false,
+ "source": {
+  "set": "regression",
+  "polyhaven_id": "Drill_01",
+  "page": "https://polyhaven.com/a/Drill_01",
+  "authors": [
+   "Fernando Quinn"
+  ],
+  "license": "CC0",
+  "files_hash": "09a08d9e60a537490591e142ddef14428a140950",
+  "dimensions_mm": [
+   182.8799918293953,
+   52.41549015045166,
+   185.06235629320145
+  ],
+  "polycount": 2926
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 2267,
+  "tris": 2926,
+  "sha256": "112ffd4af164c00c881babfa6c3f7c3f6869199e3291b5a6aa4f8bc321717786",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh",
+  "albedo_views": [
+   "gt/albedo/turn_000.png",
+   "gt/albedo/turn_045.png",
+   "gt/albedo/turn_090.png",
+   "gt/albedo/turn_135.png",
+   "gt/albedo/turn_180.png",
+   "gt/albedo/turn_225.png",
+   "gt/albedo/turn_270.png",
+   "gt/albedo/turn_315.png",
+   "gt/albedo/view_AI_multi_00_front.png",
+   "gt/albedo/view_AI_multi_01_right.png",
+   "gt/albedo/view_AI_multi_02_back.png",
+   "gt/albedo/view_AI_multi_03_left.png",
+   "gt/albedo/view_AI_one_image_00.png"
+  ],
+  "albedo_note": "true base colour (no light), undeformed object, 512 px; cameras in ai_render.json gt_views"
+ },
+ "inputs": {
+  "AI_one_image": [
+   "inputs/AI_one_image/00.png"
+  ],
+  "AI_multi": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/01_right.png",
+   "inputs/AI_multi/02_back.png",
+   "inputs/AI_multi/03_left.png"
+  ],
+  "AI_two_views": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/02_back.png"
+  ]
+ },
+ "truth_views": [
+  "AI_multi/00_front.png",
+  "AI_one_image/00.png"
+ ],
+ "faults": "ai_render.json views: camera, lens, light, shape change, extra detail, 2D post",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}
