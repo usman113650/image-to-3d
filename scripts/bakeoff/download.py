@@ -20,6 +20,9 @@ SETS = {
               ("tencent/Hunyuan3D-2", ["hunyuan3d-vae-v2-0-turbo/"])],
     "triposg": [("VAST-AI/TripoSG", [""])],
     "sf3d": [("stabilityai/stable-fast-3d", [""])],
+    # PLAN2 R2 texture bake-off: Hunyuan3D-Paint v2.0 turbo (~6.7 GB) and its de-light model (~4.3 GB)
+    "hy-paint": [("tencent/Hunyuan3D-2", ["hunyuan3d-paint-v2-0-turbo/"])],
+    "hy-delight": [("tencent/Hunyuan3D-2", ["hunyuan3d-delight-v2-0/"])],
 }
 
 
@@ -34,6 +37,9 @@ def wanted(path: str, prefixes: list[str]) -> bool:
 def fetch(repo: str, prefixes: list[str]) -> None:
     files = [f for f in HfApi().list_repo_tree(repo, recursive=True)
              if getattr(f, "size", None) is not None and wanted(f.path, prefixes)]
+    have = {f.path for f in files}
+    # some folders ship one weight as both .bin and .safetensors: keep only the safetensors
+    files = [f for f in files if not (f.path.endswith(".bin") and f.path[:-4] + ".safetensors" in have)]
     total = sum(f.size for f in files)
     print(f"{repo}: {len(files)} files, {total / 1e9:.2f} GB", flush=True)
     for f in files:

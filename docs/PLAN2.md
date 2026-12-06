@@ -1,7 +1,7 @@
 # Image to 3D App — refinement plan (v2.1)
 
-Status: draft 1, 2026-12-06. v1 (`docs/PLAN.md`, M0–M10) is done and released. This plan covers your six new
-requirements. Items marked **[decide]** need your answer; **[verify]** marks facts not yet checked on the PC.
+Status: draft 2, 2026-12-06 (your answers to §9 are in). v1 (`docs/PLAN.md`, M0–M10) is done and released. This plan covers your six new
+requirements. Decisions are in §9; **[verify]** marks facts not yet checked on the PC.
 
 ---
 
@@ -14,7 +14,7 @@ requirements. Items marked **[decide]** need your answer; **[verify]** marks fac
 | 3 | Texturing must work with AI-generated images whose views disagree in shape and camera | Stop trusting that every image is a true photo of the same object from a known angle. Use **one hero image** as the truth for colour, and either fill the rest by *generating* it to match the mesh (Hunyuan3D-Paint) or by *warping* the other images onto the mesh before projecting them (§4). | New AI-image test set (R0): colour match to the hero image, ghosting/seam score, your visual rating |
 | 4 | As fast as possible | Remove Blender start-ups, cap the slow stages, speed up UV packing and collision, overlap work (§5). | Seconds per stage on the PC, same table as M9 |
 | 5 | Everything on the PC, no cloud | All threads run in a Remote Control session in `D:\Image to 3D App`. Code, tests, GPU runs and PRs from the PC. `CLAUDE.md` updated. | — |
-| 6 | 100 % generation success, accuracy can drop to about 80 % | **Success** = every run ends with an exported asset that opens. **Accuracy** = the run also passes the quality bar (M10's bar plus a texture bar). Fallbacks trade quality for success; they never trade success. | Bulk set: success 100 %, accuracy ≥ 80 % with photos *and* with one image **[decide]** |
+| 6 | 100 % generation success, accuracy can drop to about 80 % | **Success** = every run ends with an exported asset that opens. **Accuracy** = the run also passes the quality bar (M10's bar plus a texture bar). Fallbacks trade quality for success; they never trade success. | Bulk set: success 100 % for every input; accuracy ≥ 80 % with 2–4 views (one image: no accuracy limit, you, 2026-12-06) |
 
 Where we start (end of M10, PC): with 2–4 photos 22/25 bulk objects passed (88 %), with one photo 17/25
 (68 %); a failed gate stops the job, so "success" today equals "accuracy". Mean time 233–264 s per asset.
@@ -95,7 +95,7 @@ colour, chosen by the R2 numbers and your eye.
 | glTF validator (Node) | Khronos' validator as a bundled native exe, else our own structural checks in the app and Node only in tests **[verify]** | Apache-2 | |
 
 **AutoRemesher** is a separate program today too, but it is shipped and run by the app itself (53 MB in
-`C:\i23d\tools`), not something the user installs. **[decide]** whether that counts as "external".
+`C:\i23d\tools`), not something the user installs. It stays (you, 2026-12-06).
 
 **Speed** (current mean with photos, `docs/speed/final`): generate 88 s, UV 54 s, collision 35 s, retopo 28 s,
 materials 20 s, bake 12 s, export 11 s, rest 8 s = 264 s.
@@ -109,8 +109,10 @@ materials 20 s, bake 12 s, export 11 s, rest 8 s = 264 s.
 | Generate: keep the model warm between runs; test octree 256 vs 380 for accuracy | 0–20 s |
 | Overlap CPU stages (collision, LODs) with GPU texturing | 10–20 s |
 
-**Target [decide]:** ≤ 150 s mean with photos *without* generative texture, plus the texture time from R2
-(expected 1–3 min for T3). The UI shows the untextured asset first, then the texture when it lands.
+**Target:** as fast as we can push it (you, 2026-12-06). There is no fixed limit: R5 keeps cutting the
+slowest stage until no change saves more than a few seconds. Working goal ≤ 150 s mean with photos before
+the generative texture, which follows (1–3 min expected for T3). The UI shows the untextured asset first,
+then the texture when it lands, so it feels fast even while the texture runs.
 
 ## 6. How the work runs (requirement 5)
 
@@ -124,13 +126,13 @@ materials 20 s, bake 12 s, export 11 s, rest 8 s = 264 s.
 
 | # | Milestone | Done when (gate) | Size |
 |-|-|-|-|
-| R0 | **AI-image test set + success harness.** (a) Synthetic "AI-like" inputs from the 10 regression objects: each view gets a random turn (±15°), tilt and lens change, a small shape warp (3–8 %), colour/light shift, so we have ground truth. (b) ~10 real AI image sets made by you **[decide]**. (c) A bulk runner that reports success and accuracy separately. Baseline the current app on it | Set frozen in `datasets/ai/`; baseline table + images (expected: textures fail on AI inputs) | 1 thread |
+| R0 | **AI-like test set + success harness.** Real AI images have no ground truth, so we make renders that copy AI images' inconsistencies (you, 2026-12-06), from the 10 regression objects and the 25 bulk objects, all with true meshes and textures. Per view: off-angle turn (±15°) and tilt, a different lens, a small non-rigid shape change (3–8 %: proportions, a moved handle, a thicker part), detail that appears in one view and not another, different light direction and colour, softer or sharper texture. Strength is set by eye against a few real AI image sets, which are used only for that, never scored. A bulk runner reports success and accuracy separately | Set frozen in `datasets/ai/`; sheet of the AI-like views next to real AI examples, you agree they look alike; baseline table + images (expected: textures fail) | 1 thread |
 | R1 | **Never stop (req 1, 6).** Ladders of §3, gates → quality flags, "continue / retry / change" in the UI, quality report in the export | Fault injection on every stage: 100 % of jobs export; regression table unchanged when nothing fails; screenshots of the warning UI | 1–2 threads |
 | R2 | **Texture bake-off (req 3).** T1, T2, T3 (+T3+) on the R0 set and the regression set | Side-by-side sheets (hero image, each method from 4 turns, UV texture), colour error to the hero image, ghosting score, seconds, peak VRAM; you pick the default ladder | 2 threads |
 | R3 | **Texture integration.** The chosen ladder in the `materials` stage, per-region roughness/metal, de-light if chosen | AI set: no doubled edges on your review, colour error to the hero ≤ 0.05; regression set albedo error no worse than 0.067 mean | 1–2 threads |
 | R4 | **Blender-free (req 2).** §5 replacements, one PR each: bake, LODs + tangents, UV, FBX + re-import, validator | Every format re-imports cleanly (checked with Blender in tests); regression numbers within noise of today (UV fill ≥ 0.55, bake err ≤ 3 %, 0 glTF errors); full run with Blender and Node renamed away | 2–3 threads |
 | R5 | **Speed (req 4).** §5 speed list, measured stage by stage | Target from §5 met on the regression set; no stage slower; PC stays usable (M9 checks) | 1 thread |
-| R6 | **Bulk test + release.** 25 bulk objects + R0 AI set, with photos and with one image; installer without Blender/Node | Success 100 %, accuracy ≥ 80 % on each input type **[decide]**; installer test on the PC | 1–2 threads |
+| R6 | **Bulk test + release.** 25 bulk objects + R0 AI-like set, with 2–4 views and with one image; installer without Blender/Node | Success 100 % on every input; accuracy ≥ 80 % with 2–4 views (one image: reported, no limit); installer test on the PC | 1–2 threads |
 
 Order rationale: R0 first so every later change is measured on AI images; R1 early because it changes how
 every stage reports; R2 before R4 so the texture choice is made on the current, working pipeline; R4 after
@@ -146,17 +148,15 @@ it because the new texture path must also be Blender-free; speed last, when the 
   (tests only) and, if you can, in one engine.
 * **UV quality without Blender's ABF++.** LSCM/ARAP stretch differently; the UV gates catch it, xatlas is the
   fallback.
-* **Synthetic AI-like inputs are not real AI images.** That is why R0 also asks for ~10 real sets from you.
-* **Slow downloads** (~2 MB/s): T3 is about an hour, T3+ about 1.5 hours. Asked before starting.
+* **AI-like renders are not real AI images.** R0 tunes them by eye against real AI examples; R6 also runs a
+  few real AI sets for your visual check (no score, since they have no ground truth).
+* **Slow downloads** (~2 MB/s): T3 + T3+ are 11 GB, about 1.5 hours. Approved and started 2026-12-06.
 
-## 9. Open choices **[decide]**
+## 9. Decisions (2026-12-06)
 
-1. **"External software":** remove Blender and Node; keep AutoRemesher shipped inside the app (recommended),
-   or also replace it with a library remesher (redoes part of M4)?
-2. **Texture model download:** Hunyuan3D-Paint v2.0 turbo, about 6.7 GB (+4.3 GB for de-light). OK to download
-   for the R2 bake-off?
-3. **Real AI images for R0:** can you make ~10 objects × 2–4 views with the image generator you normally use?
-   (Otherwise R0 uses only the synthetic set.)
-4. **Accuracy 80 %:** for photos *and* one image (one image was 68 %), or photos only?
-5. **Speed target:** ≤ 150 s without the generative texture, with the texture arriving after (recommended),
-   or one total limit?
+1. Blender and Node are removed from the app; AutoRemesher stays, shipped inside it.
+2. Texture models: Hunyuan3D-Paint v2.0 turbo and the de-light model may be downloaded (11 GB, started).
+3. Testing: AI-like renders with ground truth that copy AI images' inconsistencies; real AI images only to
+   tune them and for a visual check.
+4. Accuracy ≥ 80 % applies to 2–4 views only; one image has no limit (success must still be 100 %).
+5. Speed: as fast as possible, no fixed limit; the untextured asset shows first.
