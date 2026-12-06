@@ -19,6 +19,10 @@ up under `C:\i23d`: uv, Python 3.12 with PyTorch 2.14.1 cu126 (pinned, last for 
 Blender 4.5 LTS and Node.js (winget), and AutoRemesher 1.2.0. Each download shows its size first.
 Uninstall keeps `C:\i23d`, projects and exports.
 
-**Current state.** Built and checked in the cloud only; the PC test (build the .exe, install, open the window,
-run one object, uninstall) is pending. Unverified: the fresh-machine path of `setup.ps1` (it can't be tried on
-the dev PC without downloading again), and whether the Chromium profile lock file tells when the window closed.
+**Current state** (2026-12-06, PC, `docs/m10/installer_test.md`): the setup .exe (2.55 MB) builds, installs per
+user, starts from the Start menu (server up in 4 s), runs an object to Export (barrel, 323 s, 0 glTF errors) and
+uninstalls, keeping C:\i23d, projects and exports. `setup.ps1 -CheckOnly` finds all 12 parts. Fixed on the way:
+the worker re-ran `launch.pyw` (no `__main__` guard), silent install waited for Enter, setup crashed on
+Windows PowerShell 5.1 stderr, the window was larger than a 1280x720 (150 %) screen.
+Unverified: the fresh-machine path of `setup.ps1` (downloads), and Uninstall clicked inside Settings > Apps
+(the same registered uninstaller was run directly).
