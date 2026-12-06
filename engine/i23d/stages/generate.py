@@ -1,6 +1,7 @@
 """generate: images -> raw mesh, with a pretrained shape model behind one interface (generators/)."""
 from __future__ import annotations
 
+import os
 import time
 
 from PIL import Image
@@ -13,6 +14,9 @@ from . import _mesh
 # After generating, drop the model unless this much RAM is still free (not a param: no cache effect). On the
 # 16 GB PC the later stages ran with 3-5 GB free and paged to disk when the model stayed, so it is dropped there.
 KEEP_MODEL_FREE_GB = 8.0
+# Show a rough shape before the last denoising steps (the app's shape preview). Not a param: it doesn't change
+# the result, so it must not change the cache key. I23D_PREVIEW=0 turns it off.
+PREVIEW = os.environ.get("I23D_PREVIEW", "1") != "0"
 
 
 class GenerateParams(Params):
@@ -58,6 +62,8 @@ class Generate(Stage):
         ctx.progress(0.1, f"generating with {cls.title}")
         peak = _reset_peak()
         t = time.perf_counter()
+        if PREVIEW:
+            hints.extra["on_preview"] = lambda m: _send_preview(ctx, m)
         mesh = gen.generate(views, hints)
         gen_s = time.perf_counter() - t
         _mesh.save(mesh, ctx.dir / "raw.glb")
@@ -80,6 +86,27 @@ class Generate(Stage):
         return StageResult(files={"mesh": "raw.glb"},
                            data={"model": key, "views": [v.name for v in views], "settings": settings},
                            metrics=metrics, warnings=warns)
+
+
+def _send_preview(ctx, mesh) -> None:
+    """Write the rough shape where the app can fetch it (outside the stage folder) and announce it. Previews
+    older than a day are removed here, so the folder stays small."""
+    import uuid
+
+    from ..job import default_home
+
+    d = default_home() / "previews"
+    d.mkdir(parents=True, exist_ok=True)
+    cutoff = time.time() - 86400
+    for old in d.glob("*.glb"):
+        try:
+            if old.stat().st_mtime < cutoff:
+                old.unlink()
+        except OSError:
+            pass
+    path = d / f"{uuid.uuid4().hex[:16]}.glb"
+    _mesh.save(mesh, path)
+    ctx.preview(path, "rough shape; the full one follows")
 
 
 def _reset_peak():

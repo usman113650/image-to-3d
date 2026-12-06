@@ -32,6 +32,31 @@ class BakeParams(Params):
     view_res: int = 384
 
 
+# A pixel counts in the shading comparison only where both renders see the same surface: depths within this
+# share of the diagonal, and not on the first pixel next to an outline or an occlusion edge (anti-aliasing there
+# mixes in what is behind). Where the outlines differ, the quads miss the high-poly: that is the retopo fit,
+# measured and gated there, not something a normal map can fix. Thin parts (a lantern's frame, a stool's legs)
+# are mostly outline, so counting it made them fail the bake check with a correct bake (M10).
+SAME_SURFACE_PCT = 0.5
+
+
+def _same_surface(d, i, mask, tol):
+    from scipy.ndimage import binary_erosion
+
+    fh, fl = d / f"depth_{i}_high.npy", d / f"depth_{i}_low.npy"
+    if not (fh.exists() and fl.exists()):
+        return mask
+    dh, dl = np.load(fh), np.load(fl)
+    ok = mask & (dh > 0) & (dl > 0) & (np.abs(dh - dl) <= tol)
+    # drop pixels next to a depth jump in either render (edges inside the object: a bar in front of glass)
+    jump = np.zeros_like(ok)
+    for dd in (dh, dl):
+        gy = np.abs(np.diff(dd, axis=0, prepend=dd[:1])) > tol
+        gx = np.abs(np.diff(dd, axis=1, prepend=dd[:, :1])) > tol
+        jump |= gy | gx
+    return binary_erosion(ok & ~jump, iterations=1)
+
+
 def _grey(path):
     from PIL import Image
 
@@ -42,7 +67,7 @@ def _grey(path):
 class Bake(Stage):
     id = "bake"
     title = "Bake maps"
-    version = 1
+    version = 2  # 2: shading compared only where both renders see the same surface (M10)
     Params = BakeParams
     needs = ("retopo", "uv")
     # The map must not make the shading worse (on a low-poly that already matches, it can't make it better),
@@ -77,17 +102,23 @@ class Bake(Stage):
             raise StageError(str(e), "see blender/bake_log.txt in the stage folder") from None
         (ctx.dir / "high.npz").unlink()  # a copy of the retopo stage's high-poly; no need to keep it
         ctx.progress(0.9, "comparing renders")
-        errs, errs0 = [], []
+        errs, errs0, errs_all, same = [], [], [], []
+        diag = float(np.linalg.norm(V.max(0) - V.min(0)))
         for i in range(len(VIEWS)):
             gh, mh = _grey(ctx.dir / f"render_{i}_high.png")
             gl, ml = _grey(ctx.dir / f"render_{i}_low.png")
             gm, _ = _grey(ctx.dir / f"render_{i}_lowmap.png")
             m = mh & ml
+            errs_all.append(float(np.abs(gm - gh)[m].mean()))
+            m = _same_surface(ctx.dir, i, m, SAME_SURFACE_PCT / 100 * diag)
+            same.append(float(m.sum()) / max(float((mh | ml).sum()), 1.0))
             errs.append(float(np.abs(gm - gh)[m].mean()))
             errs0.append(float(np.abs(gl - gh)[m].mean()))
         err, err0 = 100 * float(np.mean(errs)), 100 * float(np.mean(errs0))
         _preview(ctx.dir, len(VIEWS))
         metrics = {"res": res, "shading_err": round(err, 2), "shading_err_nomap": round(err0, 2),
+                   "shading_err_all_px": round(100 * float(np.mean(errs_all)), 2),
+                   "same_surface_share": round(float(np.mean(same)), 3),
                    "gap_closed_pct": round(100 * (1 - err / max(err0, 1e-9)), 1), "map_ok": int(err <= err0 + 0.25),
                    "extrusion_mm": round(1000 * extrusion, 2), "device": r.get("device"),
                    **{k: v for k, v in r.items() if k.endswith("_s")}}

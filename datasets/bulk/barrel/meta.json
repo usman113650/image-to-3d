@@ -1,0 +1,51 @@
+{
+ "id": "barrel",
+ "name": "Barrel_01",
+ "class": "round / lathe, metal drum",
+ "size_hint": "about 88 cm tall",
+ "real_size_m": {
+  "x": 0.563,
+  "y": 0.563,
+  "z": 0.88
+ },
+ "source": {
+  "polyhaven_id": "Barrel_01",
+  "page": "https://polyhaven.com/a/Barrel_01",
+  "authors": [
+   "Jorge Camacho"
+  ],
+  "license": "CC0",
+  "files_hash": "45ce352c4416845813a00e478950b500796b0a60",
+  "dimensions_mm": [
+   563.0351305007935,
+   563.0352199077606,
+   880.0000050105155
+  ],
+  "polycount": 2682
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 2052,
+  "tris": 2682,
+  "sha256": "8075be660a687355573fd21f623d1d465c46be97f9d1eda274ce3b14f2b003c2",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

@@ -1,0 +1,52 @@
+{
+ "id": "alarm_clock",
+ "name": "Alarm Clock 01",
+ "class": "small round with bells and legs",
+ "size_hint": "about 17 cm tall",
+ "real_size_m": {
+  "x": 0.1317,
+  "y": 0.0667,
+  "z": 0.1742
+ },
+ "source": {
+  "polyhaven_id": "alarm_clock_01",
+  "page": "https://polyhaven.com/a/alarm_clock_01",
+  "authors": [
+   "Yann Kervran",
+   "James Ray Cock"
+  ],
+  "license": "CC0",
+  "files_hash": "286437d3c3b7a8a0cac2022b3d8647ac26026416",
+  "dimensions_mm": [
+   227.71471738815308,
+   168.41959953308105,
+   174.15538430213928
+  ],
+  "polycount": 13006
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 7203,
+  "tris": 8985,
+  "sha256": "5a8830bb668470231342190d648ab8533d3d40304c528ef8d586256faee6bd70",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

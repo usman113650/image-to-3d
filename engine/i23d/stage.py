@@ -84,10 +84,12 @@ class Context:
 
     def __init__(self, job: "Job", dir: Path, inputs: dict[str, Output],
                  progress: Callable[[float, str], None] | None = None,
-                 cancelled: Callable[[], bool] | None = None):
+                 cancelled: Callable[[], bool] | None = None,
+                 preview: Callable[[Path, str], None] | None = None):
         self.job, self.dir, self._inputs = job, dir, inputs
         self._progress = progress or (lambda f, m: None)
         self._cancelled = cancelled or (lambda: False)
+        self._preview = preview or (lambda path, m: None)
 
     def input(self, stage_id: str) -> Output:
         try:
@@ -97,6 +99,10 @@ class Context:
 
     def progress(self, fraction: float, message: str = "") -> None:
         self._progress(max(0.0, min(1.0, fraction)), message)
+
+    def preview(self, path: Path, message: str = "") -> None:
+        """Show an early, rough result (a file outside the stage folder, which moves when the stage commits)."""
+        self._preview(path, message)
 
     def check_cancelled(self) -> None:
         if self._cancelled():

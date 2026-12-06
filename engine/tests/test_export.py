@@ -45,6 +45,26 @@ def test_glb_passes_the_khronos_validator(tmp_path):
         assert r["errors"] == 0 and r["warnings"] == 0, r["messages"]
 
 
+def test_zero_tangents_and_normals_are_written_unit_length(tmp_path):
+    """MikkTSpace gives a zero tangent where a decimated LOD's UVs collapse (B3 boombox LOD1, bar_stool LOD3:
+    ACCESSOR_VECTOR3_NON_UNIT)."""
+    pc = cube_piece()
+    pc.normals = np.asarray(pc.normals, np.float64).copy()
+    pc.normals[0] = 0.0
+    t = np.zeros((len(pc.corners), 4))
+    t[:, 0], t[:, 3] = 1.0, 1.0
+    t[:5, :3] = 0.0
+    nd = glb_node(pc, t, None)
+    G.write_glb(tmp_path / "z.glb", [nd])
+    n = G.unit_rows(nd.normals, np.array([0.0, 1.0, 0.0]))
+    tt = G.unit_rows(nd.tangents[:, :3], n)
+    assert np.allclose(np.linalg.norm(n, axis=1), 1) and np.allclose(np.linalg.norm(tt, axis=1), 1)
+    assert np.abs((n * tt).sum(1)[np.linalg.norm(nd.tangents[:, :3], axis=1) == 0]).max() < 1e-9
+    if gltfcheck.find_node() is not None:
+        rep = gltfcheck.validate([tmp_path / "z.glb"], tmp_path / "v.json")
+        assert all(r["errors"] == 0 for r in rep.values()), rep
+
+
 def fake_dump(path, pc, verts=None, normals=None):
     C = pc.corners
     np.savez(path, n=1, v0=pc.verts if verts is None else verts, s0=pc.sizes, c0=C,
@@ -80,6 +100,27 @@ def test_reimport_comparison_catches_what_breaks(tmp_path, change, needle):
         assert not row["ok"] and any(needle in p for p in row["problems"]), row["problems"]
     if change == "srgb":  # .obj can't say a map is data: reported, not failed
         assert compare("asset.obj", "obj", [pc], True, tmp_path / "d.npz", rec, 0.5, ExportParams())["ok"]
+
+
+def test_a_vertex_left_on_no_polygon_doesnt_count_as_size_change(tmp_path):
+    """A sliver (zero-area needle) out past the object is dropped, leaving its tip on no polygon: .glb leaves
+    it out, so the size check must look at used vertices only (B4/A2 boombox)."""
+    pc = cube_piece()
+    tip = len(pc.verts)
+    a, b = pc.corners[0], pc.corners[1]
+    pc.verts = np.vstack([pc.verts, pc.verts[a] + 3 * (pc.verts[b] - pc.verts[a])])  # on the line a-b
+    pc.normals = np.vstack([pc.normals, [[0.0, 1.0, 0.0]]])
+    pc.corners = np.concatenate([pc.corners, [a, b, tip]])
+    pc.sizes = np.concatenate([pc.sizes, [3]])
+    pc.uv = np.vstack([pc.uv, pc.uv[:3]])
+    assert pc.drop_degenerate() == 1
+    used = np.unique(pc.corners)
+    remap = np.full(len(pc.verts), -1)
+    remap[used] = np.arange(len(used))
+    glb = Piece("asset", pc.verts[used], pc.sizes, remap[pc.corners], pc.uv, pc.normals[used])
+    fake_dump(tmp_path / "d.npz", glb)
+    row = compare("asset.glb", "glb", [pc], True, tmp_path / "d.npz", REC, 0.5, ExportParams())
+    assert row["ok"] and row["offset_pct"] == 0, row["problems"]
 
 
 def test_simplified_hull_still_contains_every_point():
@@ -125,3 +166,33 @@ def test_collapsed_and_folded_triangles_are_dropped():
     assert p2.drop_degenerate() == 4
     assert len(p2.sizes) == len(pc.sizes) and np.allclose(p2.tris(), pc.tris())
     assert (np.linalg.norm(p2.normals, axis=1) > 0.99).all()
+
+
+def test_split_folds_gives_knife_edge_corners_their_own_normal():
+    # two thin sheets joined at their top edge (a decimated wall): the shared vertices' smooth normals point up,
+    # so they disagree with the faces of one side
+    V = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0],          # sheet A, facing +z
+                  [0, 0, -0.001], [1, 0, -0.001]], np.float64)        # sheet B shares the top edge 2-3, faces -z
+    tri = np.array([[0, 1, 3], [0, 3, 2], [4, 3, 5], [4, 2, 3]])
+    N = np.zeros((6, 3))
+    N[[0, 1]] = [0, 0, 1]
+    N[[4, 5]] = [0, 0, -1]
+    N[[2, 3]] = [0, 1, 0]  # what one smooth normal at the fold gives: belongs to neither side
+    pc = Piece("lod", V, np.full(len(tri), 3, np.int32), tri.ravel(), np.zeros((tri.size, 2)), N)
+    assert pc.split_folds() == 2
+    t = pc.tris()
+    P = pc.verts[t]
+    fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    assert ((fn[:, None, :] * pc.normals[t]).sum(2) > 0).all()  # every corner agrees with its face
+    assert np.allclose(pc.verts[t], V[tri])  # same geometry
+    assert pc.split_folds() == 0
+
+
+def test_split_folds_never_writes_a_zero_normal():
+    # a vertex whose out-of-line faces cancel: two triangles meeting it from opposite sides, both against its normal
+    V = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]], np.float64)
+    tri = np.array([[0, 1, 2], [0, 3, 4]])  # both face +z
+    N = np.array([[0, 0, -1]] + [[0, 0, 1]] * 4, np.float64)  # vertex 0 points the other way
+    pc = Piece("lod", V, np.full(2, 3, np.int32), tri.ravel(), np.zeros((6, 2)), N)
+    pc.split_folds()
+    assert (np.abs(np.linalg.norm(pc.normals, axis=1) - 1) < 1e-5).all()

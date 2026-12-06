@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2] / "datasets" / "regression"
+ROOT = Path(__file__).resolve().parents[2] / "datasets" / os.environ.get("I23D_SET", "regression")  # I23D_SET=bulk for M10
 SOURCES = ROOT / "sources.json"
 LOCK = ROOT / "sources.lock.json"
 RAW = ROOT / "raw"
@@ -58,10 +59,12 @@ def download(url: str, dest: Path, want_md5: str, tries: int = 4) -> None:
             time.sleep(2 ** attempt)
 
 
-def build_lock(src: dict) -> dict:
+def build_lock(src: dict, skip: set[str] = frozenset()) -> dict:
     lock = {"assets": {}}
     tex = src["texture_res"]
     for obj in src["objects"]:
+        if obj["id"] in skip:
+            continue
         pid = obj["polyhaven_id"]
         info = get_json(f"{API}/info/{pid}")
         files = get_json(f"{API}/files/{pid}")
@@ -93,12 +96,24 @@ def build_lock(src: dict) -> dict:
 
 def main() -> int:
     src = json.loads(SOURCES.read_text(encoding="utf-8"))
-    if LOCK.exists():
-        lock = json.loads(LOCK.read_text(encoding="utf-8"))
-    else:
-        print("No lock file yet: asking the Poly Haven API and pinning md5s.")
-        lock = build_lock(src)
+    lock = json.loads(LOCK.read_text(encoding="utf-8")) if LOCK.exists() else None
+    if lock is None or any(o["id"] not in lock["assets"] for o in src["objects"]):
+        print("Lock file missing or incomplete: asking the Poly Haven API and pinning md5s.")
+        new = build_lock(src, set(lock["assets"]) if lock else set())
+        if lock:  # objects already pinned stay pinned; objects no longer listed leave the lock
+            new["assets"].update(lock["assets"])
+            new["env_hdri"] = lock["env_hdri"]
+        ids = [o["id"] for o in src["objects"]]
+        new["assets"] = {i: new["assets"][i] for i in ids}
+        lock = new
         LOCK.write_text(json.dumps(lock, indent=1) + "\n", encoding="utf-8")
+    todo = sum(e["size"] for oid, a in lock["assets"].items() for rel, e in a["files"].items()
+               if not (RAW / oid / rel).exists())
+    limit = float(os.environ.get("I23D_MAX_DOWNLOAD_MB", "500"))
+    print(f"To download: {todo / 1e6:.1f} MB")
+    if todo / 1e6 > limit:
+        print(f"Over {limit:.0f} MB: stopping. Ask first, then set I23D_MAX_DOWNLOAD_MB to go ahead.")
+        return 2
     total = 0
     for oid, a in lock["assets"].items():
         print(f"{oid}: {a['polyhaven_id']}")

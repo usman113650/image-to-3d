@@ -17,7 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 REPO = Path(__file__).resolve().parents[2]
-REG = REPO / "datasets" / "regression"
+REG = REPO / "datasets" / os.environ.get("I23D_SET", "regression")  # I23D_SET=bulk for the M10 bulk set
 BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe")
 METHODS = {
     "A_one_photo": "A. One photo: realistic 3/4 view, room light, plain floor",

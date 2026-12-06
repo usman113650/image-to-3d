@@ -112,8 +112,54 @@ class Piece:
                 fix = zero & (np.linalg.norm(acc, axis=1) > 0)
                 n[fix] = acc[fix] / np.linalg.norm(acc[fix], axis=1, keepdims=True)
                 n[zero & ~fix] = (0.0, 1.0, 0.0)
-                self.normals = n
+            # and every normal exactly unit length: glTF requires it (B1/B2 boombox LOD1: ACCESSOR_VECTOR3_NON_UNIT)
+            n /= np.linalg.norm(n, axis=1, keepdims=True)
+            self.normals = n
         return int(bad.sum())
+
+    def split_folds(self) -> int:
+        """Give folded corners their own vertex. Decimating a thin wall (a can, a sheet, a rim) can join its two
+        sides at one vertex, a knife edge: that vertex's one smooth normal then points away from the faces on one
+        side, which render dark and face the wrong way after import. Each vertex keeps the corners whose face
+        agrees with its normal; the others move to a copy of it whose normal is the sum of their faces' normals.
+        The geometry and UVs don't change. Returns the vertices split."""
+        if self.normals is None:
+            return 0
+        tri = self.tris()
+        P = self.verts[tri]
+        fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])  # area-weighted face normals
+        n = np.asarray(self.normals, np.float64)
+        corner_v = tri.ravel()
+        corner_f = np.repeat(fn, 3, axis=0)
+        bad = (corner_f * n[corner_v]).sum(1) <= 0
+        if not bad.any():
+            return 0
+        def unit(faces, fallback):
+            """Normalised sum of these faces' normals; if they cancel, the largest face's; else fallback."""
+            s = faces.sum(0)
+            ln = np.linalg.norm(s)
+            if ln > 1e-12 * max(float(np.abs(faces).max(initial=0.0)), 1e-30):
+                return s / ln
+            big = faces[np.argmax(np.linalg.norm(faces, axis=1))] if len(faces) else np.zeros(3)
+            lb = np.linalg.norm(big)
+            return big / lb if lb > 0 else fallback
+
+        verts, normals, corners = list(self.verts), [*n], corner_v.copy()
+        split = np.unique(corner_v[bad])
+        for v in split:
+            mine = corner_v == v
+            out = mine & bad
+            keep = mine & ~bad
+            new = len(verts)
+            verts.append(self.verts[v])
+            normals.append(unit(corner_f[out], -n[v]))
+            corners[out] = new
+            if keep.any():
+                normals[v] = unit(corner_f[keep], n[v])
+        self.verts = np.asarray(verts, np.float64)
+        self.normals = np.asarray(normals, np.float32)
+        self.corners = corners.astype(self.corners.dtype)
+        return int(len(split))
 
     def tris(self):
         if not (self.sizes == 3).all():
@@ -182,7 +228,7 @@ def write_obj(path, pc: Piece, mtl: str | None, obj_name: str | None = None, off
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 7
+    version = 12  # 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
@@ -223,6 +269,7 @@ class Export(Stage):
             warns.append(Warn("degenerate", "dropped collapsed or folded-over triangles (they cover no surface): " + ", ".join(
                 f"LOD{k}: {n}" for k, n in dropped.items() if n), "nothing to do; they cover no surface"))
         metrics["degenerate_dropped"] = int(sum(dropped.values()))
+        metrics["fold_vertices_split"] = int(sum(pc.split_folds() for k, pc in levels if k > 0))  # LOD0: bake's normals
         quads.normals = lod0.normals  # same vertices; zero normals fixed above
         hulls = [Piece(f"UCX_{b}_{i:02d}", v, np.full(len(f), 3, np.int32), np.asarray(f).ravel(), None, None, False)
                  for i, (v, f) in enumerate(load_hulls(coll.path("hulls")))] if p.collision else []
@@ -434,8 +481,10 @@ def compare(name, fmt, pieces, textured, dump_path, rec, diag, p: ExportParams) 
     if n == 0:
         row["ok"] = False
         return row
-    V = np.concatenate([d[f"v{i}"] for i in range(n)])
-    W = np.concatenate([pc.verts for pc in pieces])
+    # only vertices that a polygon uses: dropping a degenerate sliver can leave a vertex on no polygon, which
+    # .obj keeps and .glb doesn't (B4/A2 boombox: a collapsed antenna tip, 3.1 % off in every .glb)
+    V = np.concatenate([d[f"v{i}"][np.unique(d[f"c{i}"])] if f"c{i}" in d.files else d[f"v{i}"] for i in range(n)])
+    W = np.concatenate([pc.verts[np.unique(pc.corners)] for pc in pieces])
     off = max(np.abs(V.min(0) - W.min(0)).max(), np.abs(V.max(0) - W.max(0)).max())
     row["offset_pct"] = round(100 * float(off) / diag, 4)
     if row["offset_pct"] > p.max_offset_pct:
@@ -450,16 +499,21 @@ def compare(name, fmt, pieces, textured, dump_path, rec, diag, p: ExportParams) 
         C, Nc = d["c0"], d["n0"]
         P = d["v0"][C]
         # each imported corner against the written normal of the nearest written vertex
-        dist, j = cKDTree(pc.verts).query(P)
-        dots = (Nc * pc.normals[j]).sum(1)
+        # (a vertex split at a fold has copies at the same place with different normals: take the closest match)
+        dist, j = cKDTree(pc.verts).query(P, k=min(4, len(pc.verts)))
+        dist, j = dist.reshape(len(P), -1), j.reshape(len(P), -1)
+        same = dist <= dist[:, :1] + 1e-9 * diag
+        dots = np.where(same, (Nc[:, None, :] * pc.normals[j]).sum(2), -2.0).max(1)
         row["normal_dot_p1"] = round(float(np.percentile(dots, 1)), 4)
         if row["normal_dot_p1"] < p.min_normal_dot:
             prob.append(f"normals differ (1st percentile dot {row['normal_dot_p1']})")
-        # winding: each polygon's geometric normal agrees with its corner normals
+        # winding: each polygon's geometric normal agrees with its corner normals. Newell's normal (sum over the
+        # polygon's edges), not three corners: a non-planar quad's first three corners can face anywhere
         s = d["s0"]
         starts = np.concatenate([[0], np.cumsum(s)[:-1]])
-        a, b_, c = P[starts], P[starts + 1], P[starts + 2]
-        gn = np.cross(b_ - a, c - a)
+        nxt = np.arange(len(P)) + 1
+        nxt[starts + s - 1] = starts  # each corner's next corner, wrapping within its polygon
+        gn = np.add.reduceat(np.cross(P, P[nxt]), starts, axis=0)
         cn = np.add.reduceat(Nc, starts, axis=0)
         row["winding_ok_pct"] = round(100 * float(((gn * cn).sum(1) > 0).mean()), 2)
         if row["winding_ok_pct"] < 99.5:

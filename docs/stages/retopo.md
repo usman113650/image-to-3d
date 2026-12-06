@@ -30,8 +30,10 @@ budget. Instant Meshes tears thin walls.
 (`remesh.py`), sets the budget from the real size (`budget.py`: quads grow in proportion to the largest side;
 mobile / pc / hero; organic or hard-surface), runs AutoRemesher, and measures the result (`quality.py`). The
 size budget is a starting point: while the 99th-percentile distance to the high-poly is above 0.75 % of the
-diagonal, the budget is raised 1.6x (up to 3 times, within the cap), because thin or detailed objects can't
-keep their shape at their size budget. Export keeps the quads in `.obj` and triangulates `.glb`.
+diagonal, the budget is raised 1.6x (up to 5 times, within the cap), because thin or detailed objects can't
+keep their shape at their size budget. AutoRemesher sometimes collapses at one count and recovers at the next,
+so the best-fitting round is kept, and raising stops after two rounds that don't beat it; a collapse (over 3x
+the best p99) doesn't count as one (M10, version 4). Export keeps the quads in `.obj` and triangulates `.glb`.
 Gates (the M4 gate): ≥ 98 % quads, ≤ 10 % irregular vertices, p99 ≤ 0.75 %. Settings: `--set retopo.kind=organic`, `retopo.platform=hero`,
 `retopo.target_quads=N` (kept as given, no raise).
 

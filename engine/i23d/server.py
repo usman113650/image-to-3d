@@ -16,6 +16,7 @@ down, and the model stays loaded between runs. One run at a time, like the GPU.
   POST /api/cancel                            stop the current run (a second call ends the worker)
   GET  /api/projects/{id}/result              what the last run made (files, maps, metrics, warnings), or null
   GET  /api/projects/{id}/file/{stage}/{name} a file a stage wrote ("out" for the exported files)
+  GET  /api/projects/{id}/preview             the current run's rough shape, before the final one (404 until then)
   GET  /api/projects/{id}/quads               the quad edges, for the wireframe view
   POST /api/projects/{id}/save                copy the exported files to a folder
   POST /api/projects/{id}/open                open a folder in Explorer
@@ -239,6 +240,16 @@ class Engine:
         for ev in reversed(list(run.events)):
             if ev.get("type") == "stage_done" and ev.get("stage") == stage and ev.get("dir"):
                 return Path(ev["dir"])
+        return None
+
+    def live_preview(self, pid: str) -> Path | None:
+        """The latest rough-result file the project's current run announced (generate's early shape)."""
+        run = self.last.get(pid)
+        if run is None:
+            return None
+        for ev in reversed(list(run.events)):
+            if ev.get("type") == "preview" and ev.get("file"):
+                return Path(ev["file"])
         return None
 
     def warm(self, n_views: int | None = None, generator: str = "auto") -> str | None:
@@ -532,6 +543,13 @@ def create_app(home: Path | None = None, ui_dir: Path | None = None, in_process:
         if f.parent != d.resolve() or not f.is_file():
             raise HTTPException(404, "no such file")
         return FileResponse(f, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/api/projects/{pid}/preview")
+    def preview(pid: str) -> FileResponse:
+        f = eng.live_preview(pid)
+        if f is None or not f.is_file():
+            raise HTTPException(404, "no preview yet")
+        return FileResponse(f, media_type="model/gltf-binary", headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/projects/{pid}/quads")
     def quads(pid: str) -> JSONResponse:

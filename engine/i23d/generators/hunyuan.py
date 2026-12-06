@@ -185,10 +185,31 @@ class _Hunyuan(Generator):
                 off_gpu(self_.vae)
                 free()
 
+        def decode_preview(latents, resolution: int):
+            """Decode a rough mesh while the denoiser stays on the GPU (the VAE is small; a low octree
+            resolution needs little memory). None if it doesn't fit."""
+            try:
+                on_gpu(p.vae)
+                z = p.vae(1.0 / p.vae.scale_factor * latents)
+                out = p.vae.latents2mesh(z, bounds=1.01, mc_level=0.0, num_chunks=self.defaults["num_chunks"],
+                                         octree_resolution=resolution, enable_pbar=False)
+                return export_to_trimesh(out)[0]
+            except torch.cuda.OutOfMemoryError:
+                return None
+            finally:
+                off_gpu(p.vae)
+                free()
+
+        from hy3dgen.shapegen.pipelines import export_to_trimesh
+
         p.encode_cond = types.MethodType(encode_cond, p)
         p._export = types.MethodType(export, p)
         self._off_gpu = off_gpu
+        self._decode_preview = decode_preview
         self.p = p
+        # The image encoder goes to the GPU now (about 1.2 GB), so a preloaded model starts a run without that
+        # move; encode_cond moves it back to the CPU when it is done, to make room for the denoiser.
+        on_gpu(p.conditioner)
 
     def settings(self, hints: Hints) -> dict:
         s = dict(self.defaults)
@@ -202,12 +223,36 @@ class _Hunyuan(Generator):
         raise NotImplementedError
 
     def generate(self, views: list[View], hints: Hints):
+        """hints.extra["on_preview"](mesh), if given, gets a rough mesh before the last `preview_steps_left`
+        denoising steps: the denoiser's own guess of the finished latents (flow matching: x + (1 - sigma) v),
+        decoded at a low resolution. The final mesh is not changed by it."""
         import torch
 
+        settings = self.settings(hints)
+        on_preview = hints.extra.get("on_preview")
+        sched = self.p.scheduler
+        step = sched.step
+        if on_preview:
+            at = settings["num_inference_steps"] - int(hints.extra.get("preview_steps_left", 2))
+            calls = [0]
+
+            def step_with_preview(model_output, timestep, sample, *a, **k):
+                calls[0] += 1
+                if calls[0] == at:
+                    i = sched.step_index if sched.step_index is not None else 0
+                    sigmas = sched.sigmas_ if hasattr(sched, "sigmas_") else sched.sigmas
+                    guess = sample + (1 - sigmas[i].to(sample.device, sample.dtype)) * model_output
+                    m = self._decode_preview(guess, int(hints.extra.get("preview_resolution", 160)))
+                    if m is not None:
+                        on_preview(apply_frame(m, TO_ENGINE))
+                return step(model_output, timestep, sample, *a, **k)
+
+            sched.step = step_with_preview
         try:
             mesh = self.p(image=self._image_arg(views), generator=torch.manual_seed(hints.seed),
-                          output_type="trimesh", **self.settings(hints))[0]
+                          output_type="trimesh", **settings)[0]
         finally:
+            sched.__dict__.pop("step", None)
             self._off_gpu(self.p.model)
             torch.cuda.empty_cache()
         return apply_frame(mesh, TO_ENGINE)

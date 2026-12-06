@@ -1,0 +1,86 @@
+[
+ {
+  "preview_s": 96.6,
+  "previews": [
+   {
+    "t": 96.6,
+    "message": "rough shape; the full one follows"
+   }
+  ],
+  "shape_s": 124.9,
+  "generate_stage_s": 75.22,
+  "first_event_s": 41.4,
+  "cached": false,
+  "model": "hy-mv",
+  "faces": 400988,
+  "total_s": 124.9,
+  "case": "B cold",
+  "asset": "lantern",
+  "photos": 4,
+  "project": "lantern-b-few-photos-a46b24",
+  "since_server_up_s": 125.0
+ },
+ {
+  "preview_s": 56.6,
+  "previews": [
+   {
+    "t": 56.6,
+    "message": "rough shape; the full one follows"
+   }
+  ],
+  "shape_s": 83.1,
+  "generate_stage_s": 70.22,
+  "first_event_s": 9.1,
+  "cached": false,
+  "model": "hy-mv",
+  "faces": 188032,
+  "total_s": 83.3,
+  "case": "B warm",
+  "asset": "ukulele",
+  "photos": 4,
+  "project": "ukulele-b-few-photos-dcc325",
+  "since_server_up_s": 208.4
+ },
+ {
+  "preview_s": 33.9,
+  "previews": [
+   {
+    "t": 33.9,
+    "message": "rough shape; the full one follows"
+   }
+  ],
+  "shape_s": 46.1,
+  "generate_stage_s": 36.15,
+  "first_event_s": 8.9,
+  "cached": false,
+  "model": "hy-mini",
+  "faces": 440587,
+  "total_s": 46.1,
+  "case": "A switch",
+  "asset": "lantern",
+  "photos": 1,
+  "project": "lantern-a-one-photo-7b1ba4",
+  "since_server_up_s": 254.6
+ },
+ {
+  "preview_s": 25.1,
+  "previews": [
+   {
+    "t": 25.1,
+    "message": "rough shape; the full one follows"
+   }
+  ],
+  "shape_s": 35.9,
+  "generate_stage_s": 32.02,
+  "first_event_s": 3.1,
+  "cached": false,
+  "model": "hy-mini",
+  "faces": 192683,
+  "total_s": 35.9,
+  "case": "A warm",
+  "asset": "ukulele",
+  "photos": 1,
+  "project": "ukulele-a-one-photo-d5d069",
+  "since_server_up_s": 290.6
+ }
+]

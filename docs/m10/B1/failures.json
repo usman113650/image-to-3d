@@ -1,0 +1,1386 @@
+{
+ "barrel": {
+  "fail": [
+   "stopped: gate failed: uv.coverage = 0.5344, needs >= 0.55"
+  ],
+  "error": "gate failed: uv.coverage = 0.5344, needs >= 0.55",
+  "stage": "uv",
+  "dir": "D:\\i23d_out\\cache\\uv\\00c3abc405b9607003f48e96",
+  "metrics": {
+   "islands": 6,
+   "seam_pct": 3.17,
+   "flipped": 0,
+   "overlap_px": 0,
+   "outside": 0,
+   "coverage": 0.5344,
+   "res": 2048,
+   "px_per_m": 1022.1,
+   "density_spread": 1.021,
+   "stretch": 1.0031,
+   "density_ok": 1,
+   "target_px_per_m": 512,
+   "isolated": 0,
+   "seconds_blender": 13.37,
+   "merged": 42,
+   "cuts": 0
+  },
+  "data": {
+   "res": 2048,
+   "px_per_m": 512,
+   "margin_px": 8,
+   "platform": "pc",
+   "blender": {
+    "merged": 42,
+    "rounds": 1,
+    "cuts": {
+     "broken": 0,
+     "long": 0,
+     "sprawling": 0
+    },
+    "still_broken": 0,
+    "isolated": 0,
+    "unwrap_s": 9.16,
+    "total_s": 13.37,
+    "blender": "4.5.10 LTS"
+   },
+   "pack": {
+    "packer": "blender",
+    "coverage_by_packer": {
+     "i23d": 0.52,
+     "blender": 0.5345
+    }
+   },
+   "fixed": {
+    "dropped_degenerate": 0,
+    "dropped_duplicate": 0,
+    "dropped_verts": 0
+   }
+  },
+  "warnings": []
+ },
+ "camera": {
+  "fail": [
+   "stopped: gate failed: retopo.dist_p99_pct = 0.935, needs <= 0.75"
+  ],
+  "error": "gate failed: retopo.dist_p99_pct = 0.935, needs <= 0.75",
+  "stage": "retopo",
+  "dir": "D:\\i23d_out\\cache\\retopo\\0499a2e4acb1cf032834872e",
+  "metrics": {
+   "target_quads": 5845,
+   "faces": 3814,
+   "quad_pct": 98.85,
+   "irregular_pct": 6.45,
+   "sj_bad_pct": 4.24,
+   "dist_p99_pct": 0.935,
+   "hausdorff_pct": 4.237,
+   "dist_mean_pct": 0.1162,
+   "edge_mm": 9.39,
+   "remesh_s": 47.16,
+   "tries": 2,
+   "budget_quads": 892,
+   "raises": 3
+  },
+  "data": {
+   "budget": {
+    "quads": 892,
+    "edge_m": 0.009389456274319198,
+    "capped": false,
+    "platform": "pc",
+    "kind": "hard-surface"
+   },
+   "tries": [
+    {
+     "target": 3653,
+     "faces": 2804
+    },
+    {
+     "target": 4759,
+     "faces": 3814
+    }
+   ],
+   "rounds": [
+    {
+     "target": 892,
+     "faces": 2506,
+     "dist_p99_pct": 1.76
+    },
+    {
+     "target": 1427,
+     "faces": 516,
+     "dist_p99_pct": 40.383
+    },
+    {
+     "target": 2283,
+     "faces": 2206,
+     "dist_p99_pct": 1.89
+    },
+    {
+     "target": 3653,
+     "faces": 3814,
+     "dist_p99_pct": 0.935
+    }
+   ],
+   "score": {
+    "faces": 3814,
+    "quads": 3770,
+    "tris": 5,
+    "ngons": 39,
+    "quad_pct": 98.85,
+    "verts": 3832,
+    "irregular_pct": 6.45,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 4,
+    "components": 1,
+    "euler": 3,
+    "area": 0.06851413012603018,
+    "sj_mean": 0.9,
+    "sj_bad_pct": 4.24,
+    "edge_cv": 0.449,
+    "hausdorff_pct": 4.237,
+    "dist_p99_pct": 0.935,
+    "dist_mean_pct": 0.1162,
+    "to_ref_max_pct": 0.95,
+    "from_ref_max_pct": 4.237,
+    "flipped_pct": 1.14,
+    "euler_change": -2
+   }
+  },
+  "warnings": [
+   {
+    "code": "budget_raised",
+    "message": "the size budget of 892 quads left the shape 1.76 % off, so it was raised to 5,845",
+    "fix": "set retopo.target_quads to force a count"
+   },
+   {
+    "code": "triangles_left",
+    "message": "44 faces aren't quads (1.15 %)",
+    "fix": "fix them by hand in Blender, or rerun with another retopo.target_quads"
+   },
+   {
+    "code": "loose_fit",
+    "message": "the quads stray 0.94 % of the size from the high-poly (99th percentile); thin or sharp parts may be soft",
+    "fix": "raise the budget: retopo.platform=hero or a larger retopo.target_quads"
+   },
+   {
+    "code": "topology_changed",
+    "message": "the quad mesh has 0 open edges and its handles/pieces differ (Euler change -2); a thin part may have merged or vanished",
+    "fix": "check the wireframe; raise the budget if a part is lost"
+   },
+   {
+    "code": "budget_missed",
+    "message": "3,814 faces against a budget of 5,845 (-35%)",
+    "fix": "set retopo.target_quads to steer it"
+   }
+  ]
+ },
+ "lantern": {
+  "fail": [
+   "stopped: gate failed: bake.shading_err = 5.07, needs <= 3.0"
+  ],
+  "error": "gate failed: bake.shading_err = 5.07, needs <= 3.0",
+  "stage": "bake",
+  "dir": "D:\\i23d_out\\cache\\bake\\bb2953670b03e647fd6f8e36",
+  "metrics": {
+   "res": 512,
+   "shading_err": 5.07,
+   "shading_err_nomap": 6.94,
+   "gap_closed_pct": 27.0,
+   "map_ok": 1,
+   "extrusion_mm": 4.78,
+   "device": "OPTIX: NVIDIA GeForce GTX 1070",
+   "bake_normal_s": 1.41,
+   "bake_ao_s": 0.95,
+   "render_s": 4.23,
+   "total_s": 7.09
+  },
+  "data": {
+   "extrusion_m": 0.004782559952196599,
+   "blender": {
+    "device": "OPTIX: NVIDIA GeForce GTX 1070",
+    "bake_normal_s": 1.41,
+    "bake_ao_s": 0.95,
+    "render_s": 4.23,
+    "total_s": 7.09,
+    "renders": [
+     "D:\\i23d_out\\cache\\bake\\.tmp-49bba0da3567/render_0_high.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-49bba0da3567/render_0_low.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-49bba0da3567/render_0_lowmap.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-49bba0da3567/render_1_high.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-49bba0da3567/render_1_low.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-49bba0da3567/render_1_lowmap.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-49bba0da3567/render_2_high.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-49bba0da3567/render_2_low.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-49bba0da3567/render_2_lowmap.png"
+    ],
+    "blender": "4.5.10 LTS"
+   }
+  },
+  "warnings": []
+ },
+ "megaphone": {
+  "fail": [
+   "stopped: gate failed: export.reimport_ok = 0, needs == 1"
+  ],
+  "error": "gate failed: export.reimport_ok = 0, needs == 1",
+  "stage": "export",
+  "dir": "D:\\i23d_out\\cache\\export\\5f36fe4ff4fed01930658ba0",
+  "metrics": {
+   "degenerate_dropped": 32,
+   "fold_vertices_split": 194,
+   "files": 15,
+   "fbx_kb": 2705.0,
+   "glb_kb": 2769.6,
+   "obj_kb": 980.7,
+   "lod0_tris": 5876,
+   "lod0_quads": 2926,
+   "validator_errors": 0,
+   "validator_warnings": 0,
+   "reimport_ok": 0,
+   "checked": 15,
+   "offset_pct_max": 0.0,
+   "normal_dot_p1_min": 1.0,
+   "check_s": 4.74
+  },
+  "data": {
+   "reimport": [
+    {
+     "file": "asset.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "asset"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 5876,
+     "polygons_written": 5876,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.8,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD1.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "asset_LOD1"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 2934,
+     "polygons_written": 2934,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.97,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD2.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "asset_LOD2"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 1462,
+     "polygons_written": 1462,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.93,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       256,
+       256
+      ],
+      "Roughness": [
+       256,
+       256
+      ],
+      "Metallic": [
+       256,
+       256
+      ],
+      "Normal": [
+       256,
+       256
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD3.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "asset_LOD3"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 727,
+     "polygons_written": 727,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.86,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       256,
+       256
+      ],
+      "Roughness": [
+       256,
+       256
+      ],
+      "Metallic": [
+       256,
+       256
+      ],
+      "Normal": [
+       256,
+       256
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_collision.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "UCX_asset_00",
+      "UCX_asset_01",
+      "UCX_asset_02",
+      "UCX_asset_03",
+      "UCX_asset_04",
+      "UCX_asset_05",
+      "UCX_asset_06",
+      "UCX_asset_07"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 796,
+     "polygons_written": 796,
+     "ok": true
+    },
+    {
+     "file": "asset.obj",
+     "format": "obj",
+     "problems": [
+      "only 99.35 % of polygons face the way their normals do"
+     ],
+     "objects": [
+      "asset"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 2926,
+     "polygons_written": 2926,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.35,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [
+      "Metallic",
+      "Normal",
+      "Roughness"
+     ],
+     "ok": false
+    },
+    {
+     "file": "asset_LOD1.obj",
+     "format": "obj",
+     "problems": [],
+     "objects": [
+      "asset_LOD1"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 2934,
+     "polygons_written": 2934,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.97,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [
+      "Metallic",
+      "Normal",
+      "Roughness"
+     ],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD2.obj",
+     "format": "obj",
+     "problems": [],
+     "objects": [
+      "asset_LOD2"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 1462,
+     "polygons_written": 1462,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.93,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [
+      "Metallic",
+      "Normal",
+      "Roughness"
+     ],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD3.obj",
+     "format": "obj",
+     "problems": [],
+     "objects": [
+      "asset_LOD3"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 727,
+     "polygons_written": 727,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.86,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [
+      "Metallic",
+      "Normal",
+      "Roughness"
+     ],
+     "ok": true
+    },
+    {
+     "file": "asset_collision.obj",
+     "format": "obj",
+     "problems": [],
+     "objects": [
+      "UCX_asset_00",
+      "UCX_asset_01",
+      "UCX_asset_02",
+      "UCX_asset_03",
+      "UCX_asset_04",
+      "UCX_asset_05",
+      "UCX_asset_06",
+      "UCX_asset_07"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 796,
+     "polygons_written": 796,
+     "ok": true
+    },
+    {
+     "file": "asset.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "asset"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 5876,
+     "polygons_written": 5876,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.8,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD1.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "asset_LOD1"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 2934,
+     "polygons_written": 2934,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.97,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD2.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "asset_LOD2"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 1462,
+     "polygons_written": 1462,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.93,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       256,
+       256
+      ],
+      "Roughness": [
+       256,
+       256
+      ],
+      "Metallic": [
+       256,
+       256
+      ],
+      "Normal": [
+       256,
+       256
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD3.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "asset_LOD3"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 727,
+     "polygons_written": 727,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.86,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       256,
+       256
+      ],
+      "Roughness": [
+       256,
+       256
+      ],
+      "Metallic": [
+       256,
+       256
+      ],
+      "Normal": [
+       256,
+       256
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_collision.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "UCX_asset_00",
+      "UCX_asset_01",
+      "UCX_asset_02",
+      "UCX_asset_03",
+      "UCX_asset_04",
+      "UCX_asset_05",
+      "UCX_asset_06",
+      "UCX_asset_07"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 796,
+     "polygons_written": 796,
+     "ok": true
+    }
+   ]
+  },
+  "warnings": [
+   {
+    "code": "degenerate",
+    "message": "dropped collapsed or folded-over triangles (they cover no surface): LOD0: 8, LOD1: 8, LOD2: 8, LOD3: 8",
+    "fix": "nothing to do; they cover no surface"
+   },
+   {
+    "code": "reimport",
+    "message": "asset.obj doesn't come back as written: only 99.35 % of polygons face the way their normals do",
+    "fix": "open the file in Blender and compare; this is a bug in the export"
+   },
+   {
+    "code": "obj_colorspace",
+    "message": "Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)",
+    "fix": "in Blender, set those image nodes to Non-Color; or use the .glb or .fbx"
+   }
+  ]
+ },
+ "wrench": {
+  "fail": [
+   "size 15 % > 15"
+  ],
+  "error": null,
+  "stage": null
+ },
+ "alarm_clock": {
+  "fail": [
+   "size 80 % > 15",
+   "time 604 s > 600"
+  ],
+  "error": null,
+  "stage": null
+ },
+ "binoculars": {
+  "fail": [
+   "stopped: gate failed: bake.shading_err = 3.02, needs <= 3.0",
+   "shape 1.57 % > 1.5",
+   "size 16 % > 15"
+  ],
+  "error": "gate failed: bake.shading_err = 3.02, needs <= 3.0",
+  "stage": "bake",
+  "dir": "D:\\i23d_out\\cache\\bake\\0e4b51748fa530b4e9972fc8",
+  "metrics": {
+   "res": 512,
+   "shading_err": 3.02,
+   "shading_err_nomap": 4.29,
+   "gap_closed_pct": 29.5,
+   "map_ok": 1,
+   "extrusion_mm": 4.56,
+   "device": "OPTIX: NVIDIA GeForce GTX 1070",
+   "bake_normal_s": 1.45,
+   "bake_ao_s": 0.89,
+   "render_s": 4.28,
+   "total_s": 7.14
+  },
+  "data": {
+   "extrusion_m": 0.004559523147813135,
+   "blender": {
+    "device": "OPTIX: NVIDIA GeForce GTX 1070",
+    "bake_normal_s": 1.45,
+    "bake_ao_s": 0.89,
+    "render_s": 4.28,
+    "total_s": 7.14,
+    "renders": [
+     "D:\\i23d_out\\cache\\bake\\.tmp-56df678ea478/render_0_high.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-56df678ea478/render_0_low.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-56df678ea478/render_0_lowmap.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-56df678ea478/render_1_high.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-56df678ea478/render_1_low.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-56df678ea478/render_1_lowmap.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-56df678ea478/render_2_high.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-56df678ea478/render_2_low.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-56df678ea478/render_2_lowmap.png"
+    ],
+    "blender": "4.5.10 LTS"
+   }
+  },
+  "warnings": []
+ },
+ "boombox": {
+  "fail": [
+   "stopped: gate failed: export.validator_errors = 1, needs == 0",
+   "size 22 % > 15"
+  ],
+  "error": "gate failed: export.validator_errors = 1, needs == 0",
+  "stage": "export",
+  "dir": "D:\\i23d_out\\cache\\export\\2064b71069718e782d082b0b",
+  "metrics": {
+   "degenerate_dropped": 16,
+   "fold_vertices_split": 9,
+   "files": 15,
+   "fbx_kb": 1703.3,
+   "glb_kb": 1595.8,
+   "obj_kb": 625.9,
+   "lod0_tris": 4058,
+   "lod0_quads": 2027,
+   "validator_errors": 1,
+   "validator_warnings": 0,
+   "reimport_ok": 1,
+   "checked": 15,
+   "offset_pct_max": 0.0,
+   "normal_dot_p1_min": 1.0,
+   "check_s": 4.73
+  },
+  "data": {
+   "reimport": [
+    {
+     "file": "asset.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "asset"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 4058,
+     "polygons_written": 4058,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD1.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "asset_LOD1"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 2026,
+     "polygons_written": 2026,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD2.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "asset_LOD2"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 1010,
+     "polygons_written": 1010,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       256,
+       256
+      ],
+      "Roughness": [
+       256,
+       256
+      ],
+      "Metallic": [
+       256,
+       256
+      ],
+      "Normal": [
+       256,
+       256
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD3.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "asset_LOD3"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 502,
+     "polygons_written": 502,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       256,
+       256
+      ],
+      "Roughness": [
+       256,
+       256
+      ],
+      "Metallic": [
+       256,
+       256
+      ],
+      "Normal": [
+       256,
+       256
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_collision.glb",
+     "format": "glb",
+     "problems": [],
+     "objects": [
+      "UCX_asset_00",
+      "UCX_asset_01",
+      "UCX_asset_02",
+      "UCX_asset_03",
+      "UCX_asset_04",
+      "UCX_asset_05",
+      "UCX_asset_06"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 774,
+     "polygons_written": 774,
+     "ok": true
+    },
+    {
+     "file": "asset.obj",
+     "format": "obj",
+     "problems": [],
+     "objects": [
+      "asset"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 2027,
+     "polygons_written": 2027,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 99.95,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [
+      "Metallic",
+      "Normal",
+      "Roughness"
+     ],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD1.obj",
+     "format": "obj",
+     "problems": [],
+     "objects": [
+      "asset_LOD1"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 2026,
+     "polygons_written": 2026,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [
+      "Metallic",
+      "Normal",
+      "Roughness"
+     ],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD2.obj",
+     "format": "obj",
+     "problems": [],
+     "objects": [
+      "asset_LOD2"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 1010,
+     "polygons_written": 1010,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [
+      "Metallic",
+      "Normal",
+      "Roughness"
+     ],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD3.obj",
+     "format": "obj",
+     "problems": [],
+     "objects": [
+      "asset_LOD3"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 502,
+     "polygons_written": 502,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [
+      "Metallic",
+      "Normal",
+      "Roughness"
+     ],
+     "ok": true
+    },
+    {
+     "file": "asset_collision.obj",
+     "format": "obj",
+     "problems": [],
+     "objects": [
+      "UCX_asset_00",
+      "UCX_asset_01",
+      "UCX_asset_02",
+      "UCX_asset_03",
+      "UCX_asset_04",
+      "UCX_asset_05",
+      "UCX_asset_06"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 774,
+     "polygons_written": 774,
+     "ok": true
+    },
+    {
+     "file": "asset.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "asset"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 4058,
+     "polygons_written": 4058,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD1.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "asset_LOD1"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 2026,
+     "polygons_written": 2026,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       512,
+       512
+      ],
+      "Roughness": [
+       512,
+       512
+      ],
+      "Metallic": [
+       512,
+       512
+      ],
+      "Normal": [
+       512,
+       512
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD2.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "asset_LOD2"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 1010,
+     "polygons_written": 1010,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       256,
+       256
+      ],
+      "Roughness": [
+       256,
+       256
+      ],
+      "Metallic": [
+       256,
+       256
+      ],
+      "Normal": [
+       256,
+       256
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_LOD3.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "asset_LOD3"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 502,
+     "polygons_written": 502,
+     "normal_dot_p1": 1.0,
+     "winding_ok_pct": 100.0,
+     "uv_area_ratio": 1.0,
+     "textures": {
+      "Base Color": [
+       256,
+       256
+      ],
+      "Roughness": [
+       256,
+       256
+      ],
+      "Metallic": [
+       256,
+       256
+      ],
+      "Normal": [
+       256,
+       256
+      ]
+     },
+     "colorspace_wrong": [],
+     "ok": true
+    },
+    {
+     "file": "asset_collision.fbx",
+     "format": "fbx",
+     "problems": [],
+     "objects": [
+      "UCX_asset_00",
+      "UCX_asset_01",
+      "UCX_asset_02",
+      "UCX_asset_03",
+      "UCX_asset_04",
+      "UCX_asset_05",
+      "UCX_asset_06"
+     ],
+     "offset_pct": 0.0,
+     "polygons": 774,
+     "polygons_written": 774,
+     "ok": true
+    }
+   ]
+  },
+  "warnings": [
+   {
+    "code": "degenerate",
+    "message": "dropped collapsed or folded-over triangles (they cover no surface): LOD0: 4, LOD1: 4, LOD2: 4, LOD3: 4",
+    "fix": "nothing to do; they cover no surface"
+   },
+   {
+    "code": "gltf_issues",
+    "message": "D:\\i23d_out\\cache\\export\\.tmp-80b64cd12978\\asset_LOD1.glb: 1 errors, 0 warnings (ACCESSOR_VECTOR3_NON_UNIT)",
+    "fix": "see validator.json"
+   },
+   {
+    "code": "obj_colorspace",
+    "message": "Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)",
+    "fix": "in Blender, set those image nodes to Non-Color; or use the .glb or .fbx"
+   }
+  ]
+ },
+ "cardboard_box": {
+  "fail": [
+   "shape 1.69 % > 1.5"
+  ],
+  "error": null,
+  "stage": null
+ },
+ "bar_stool": {
+  "fail": [
+   "stopped: gate failed: bake.shading_err = 3.29, needs <= 3.0"
+  ],
+  "error": "gate failed: bake.shading_err = 3.29, needs <= 3.0",
+  "stage": "bake",
+  "dir": "D:\\i23d_out\\cache\\bake\\c78ce2b032435849c0a3e27f",
+  "metrics": {
+   "res": 1024,
+   "shading_err": 3.29,
+   "shading_err_nomap": 5.75,
+   "gap_closed_pct": 42.8,
+   "map_ok": 1,
+   "extrusion_mm": 14.14,
+   "device": "OPTIX: NVIDIA GeForce GTX 1070",
+   "bake_normal_s": 2.0,
+   "bake_ao_s": 2.4,
+   "render_s": 5.63,
+   "total_s": 10.96
+  },
+  "data": {
+   "extrusion_m": 0.014135266525488181,
+   "blender": {
+    "device": "OPTIX: NVIDIA GeForce GTX 1070",
+    "bake_normal_s": 2.0,
+    "bake_ao_s": 2.4,
+    "render_s": 5.63,
+    "total_s": 10.96,
+    "renders": [
+     "D:\\i23d_out\\cache\\bake\\.tmp-52c1fba6851c/render_0_high.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-52c1fba6851c/render_0_low.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-52c1fba6851c/render_0_lowmap.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-52c1fba6851c/render_1_high.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-52c1fba6851c/render_1_low.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-52c1fba6851c/render_1_lowmap.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-52c1fba6851c/render_2_high.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-52c1fba6851c/render_2_low.png",
+     "D:\\i23d_out\\cache\\bake\\.tmp-52c1fba6851c/render_2_lowmap.png"
+    ],
+    "blender": "4.5.10 LTS"
+   }
+  },
+  "warnings": []
+ }
+}

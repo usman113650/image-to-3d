@@ -1,0 +1,51 @@
+{
+ "id": "brass_pot",
+ "name": "Brass Pot 01",
+ "class": "round metal container",
+ "size_hint": "about 29 cm tall",
+ "real_size_m": {
+  "x": 0.3019,
+  "y": 0.3017,
+  "z": 0.2909
+ },
+ "source": {
+  "polyhaven_id": "brass_pot_01",
+  "page": "https://polyhaven.com/a/brass_pot_01",
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "license": "CC0",
+  "files_hash": "a2b74ef3895196b2e372fa43f1abfe896ee35ffe",
+  "dimensions_mm": [
+   301.94565653800964,
+   301.69259011745453,
+   290.94765486661345
+  ],
+  "polycount": 3760
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 2250,
+  "tris": 3760,
+  "sha256": "23696438efb8a226d3f05799252e22ac1799c8ca0bbde7393ec183a9dde29280",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

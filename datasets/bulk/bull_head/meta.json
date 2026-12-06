@@ -1,0 +1,51 @@
+{
+ "id": "bull_head",
+ "name": "Bull Head",
+ "class": "organic sculpture, horns",
+ "size_hint": "about 43 cm tall",
+ "real_size_m": {
+  "x": 0.3064,
+  "y": 0.2807,
+  "z": 0.433
+ },
+ "source": {
+  "polyhaven_id": "bull_head",
+  "page": "https://polyhaven.com/a/bull_head",
+  "authors": [
+   "Tina"
+  ],
+  "license": "CC0",
+  "files_hash": "69296e3dab4af13ddb59b1c9323152dd43d237ac",
+  "dimensions_mm": [
+   306.3598871231079,
+   280.7491421699524,
+   433.00686348811723
+  ],
+  "polycount": 17148
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 9322,
+  "tris": 17148,
+  "sha256": "64ff88b546c4e134ee08f39f75ad42830b1b4b48d944b0a33cb62cfaaed38a20",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

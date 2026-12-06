@@ -1,0 +1,52 @@
+{
+ "id": "bench_vice",
+ "name": "Bench Vice 01",
+ "class": "complex hard-surface, screw",
+ "size_hint": "about 40 cm long",
+ "real_size_m": {
+  "x": 2.0,
+  "y": 1.9021,
+  "z": 2.0
+ },
+ "source": {
+  "polyhaven_id": "bench_vice_01",
+  "page": "https://polyhaven.com/a/bench_vice_01",
+  "authors": [
+   "Yann Kervran",
+   "Antanas Kep"
+  ],
+  "license": "CC0",
+  "files_hash": "e1b894759ca8b4ed6359bd7503a34c974494a620",
+  "dimensions_mm": [
+   200.48236846923828,
+   395.7868218421936,
+   271.6780751943588
+  ],
+  "polycount": 2864
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 2225,
+  "tris": 2943,
+  "sha256": "03580d8245038e479590007d4ca6ead95c38800f674cb7fea0a50b9e74e3efc5",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

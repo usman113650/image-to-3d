@@ -1,0 +1,51 @@
+{
+ "id": "binoculars",
+ "name": "Binoculars",
+ "class": "twin tubes",
+ "size_hint": "about 29 cm long",
+ "real_size_m": {
+  "x": 0.2879,
+  "y": 0.1669,
+  "z": 0.0662
+ },
+ "source": {
+  "polyhaven_id": "binoculars",
+  "page": "https://polyhaven.com/a/binoculars",
+  "authors": [
+   "Derek Wight"
+  ],
+  "license": "CC0",
+  "files_hash": "341014fde36a0bad13f13070a246e6bf2a3a30c6",
+  "dimensions_mm": [
+   166.93278402090073,
+   288.1428301334381,
+   76.575618237257
+  ],
+  "polycount": 19248
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 15726,
+  "tris": 19248,
+  "sha256": "62a6bf8a2a8c1fa1906432f33901984d9fb2fc382661e24e91e86fad91c04592",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

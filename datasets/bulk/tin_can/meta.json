@@ -1,0 +1,51 @@
+{
+ "id": "tin_can",
+ "name": "Can Rusted",
+ "class": "simple cylinder",
+ "size_hint": "about 15 cm tall",
+ "real_size_m": {
+  "x": 0.1245,
+  "y": 0.1247,
+  "z": 0.1514
+ },
+ "source": {
+  "polyhaven_id": "can_rusted",
+  "page": "https://polyhaven.com/a/can_rusted",
+  "authors": [
+   "Rahul Chaudhary"
+  ],
+  "license": "CC0",
+  "files_hash": "df29f732f300aa0bbd6da5081ef7a6902397f551",
+  "dimensions_mm": [
+   124.53292682766914,
+   124.67572093009949,
+   151.37778513599187
+  ],
+  "polycount": 3520
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 1908,
+  "tris": 3520,
+  "sha256": "08dbb2dd6361547fd352651213f3141de3581ac7f618def3826cef037d0c0c60",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

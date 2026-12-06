@@ -1,0 +1,51 @@
+{
+ "id": "megaphone",
+ "name": "Megaphone 01",
+ "class": "cone with handle",
+ "size_hint": "about 37 cm long",
+ "real_size_m": {
+  "x": 0.3707,
+  "y": 0.2285,
+  "z": 0.3001
+ },
+ "source": {
+  "polyhaven_id": "Megaphone_01",
+  "page": "https://polyhaven.com/a/Megaphone_01",
+  "authors": [
+   "Ethan Simon-Law"
+  ],
+  "license": "CC0",
+  "files_hash": "699e4fe3504118c25b1bb26d5542015baff03e43",
+  "dimensions_mm": [
+   370.6655204296112,
+   228.45355421304703,
+   300.07804185152054
+  ],
+  "polycount": 15814
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 10495,
+  "tris": 15814,
+  "sha256": "b4fa6f1b5b0814daa89f89ea59bbaf561d6078247524a63ae4edde934c14e2f8",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

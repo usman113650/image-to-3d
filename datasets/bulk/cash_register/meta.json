@@ -1,0 +1,51 @@
+{
+ "id": "cash_register",
+ "name": "Cash Register 01",
+ "class": "boxy, keys and drawer",
+ "size_hint": "about 62 cm tall",
+ "real_size_m": {
+  "x": 0.6005,
+  "y": 0.6242,
+  "z": 0.6214
+ },
+ "source": {
+  "polyhaven_id": "CashRegister_01",
+  "page": "https://polyhaven.com/a/CashRegister_01",
+  "authors": [
+   "Joe Seabuhr"
+  ],
+  "license": "CC0",
+  "files_hash": "a28caf40c20cabd1ee08e639d41982066d7340c6",
+  "dimensions_mm": [
+   600.4907041788101,
+   624.2051124572754,
+   621.3557496666908
+  ],
+  "polycount": 9927
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 9276,
+  "tris": 9927,
+  "sha256": "e89eb6570a3402df9881baf43e974e154334b880eb43eb08b327e822e22516fb",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

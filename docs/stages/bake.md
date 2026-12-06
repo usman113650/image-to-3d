@@ -14,8 +14,10 @@ difference on the hammer).
 under one light. `shading_err` is the mean grey difference to the high-poly with the map, `shading_err_nomap`
 without. Gates: the map must not make shading worse (+0.25 % allowed), and `shading_err` ≤ 3 %.
 
-**Current number** (2026-12-04, PC, GTX 1070 via OptiX): shading error 0.32–2.35 %, mean 1.15 %; without the
-map 0.91–4.0 % (mean 2.29 %). The map removes 37–68 % of the difference. 1–4 s of bake per object (11 s for the armchair at 2048 px).
+**Current number** (2026-12-06, PC, bake v2): shading error 0.22–0.99 %, mean 0.66 % (was 1.15 % before the
+same-surface mask); without the map 0.78–2.86 %. Version 2 only compares pixels where both renders see the same
+surface (depths agree, outlines eroded 1 px): outlines and occlusion edges of thin parts were most of the old
+error (lantern 5.07 → 2.52 %). 1–4 s of bake per object.
 
 **Limits.** AO is dark on inner walls the generator closes off (watering can, bucket); that is the geometry,
 not the bake. The render check uses grey clay, so it says nothing about colour yet.

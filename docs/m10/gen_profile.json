@@ -1,0 +1,216 @@
+{
+ "model": "hy-mv",
+ "load_s": 14.5,
+ "assets": {
+  "drill": {
+   "sample_s_until_latents": 59.31,
+   "sample_parts_s": {
+    "cond_moves": 1.2,
+    "cond_forward": 6.32,
+    "dit_moves": 4.39,
+    "encode_cond_with_moves": 11.9,
+    "dit_forward": 43.18,
+    "vae_moves": 1.01,
+    "export_with_moves": 3.89
+   },
+   "steps": 5,
+   "decode_s": {
+    "380": 8.48,
+    "256": 4.45,
+    "192": 4.17,
+    "128": 2.9
+   },
+   "decode_parts_s": {
+    "380": {
+     "dit_moves": 0.01,
+     "vae_moves": 1.0,
+     "vae_forward": 0.57,
+     "volume_decoding": 4.33,
+     "surface_extraction": 1.74,
+     "export_with_moves": 8.48
+    },
+    "256": {
+     "dit_moves": 0.01,
+     "vae_moves": 0.99,
+     "vae_forward": 0.55,
+     "volume_decoding": 1.69,
+     "surface_extraction": 0.54,
+     "export_with_moves": 4.45
+    },
+    "192": {
+     "dit_moves": 0.01,
+     "vae_moves": 1.0,
+     "vae_forward": 0.55,
+     "volume_decoding": 1.78,
+     "surface_extraction": 0.24,
+     "export_with_moves": 4.17
+    },
+    "128": {
+     "dit_moves": 0.05,
+     "vae_moves": 5.01,
+     "vae_forward": 2.75,
+     "volume_decoding": 8.53,
+     "surface_extraction": 0.95,
+     "export_with_moves": 20.21
+    }
+   },
+   "faces": {
+    "380": 602980,
+    "256": 265651,
+    "192": 150936,
+    "128": 66468
+   },
+   "chamfer_to_full_pct": {
+    "256": 0.68,
+    "192": 0.544,
+    "128": 0.818
+   },
+   "early_guess_192_chamfer_to_full_pct": {
+    "after_step_1": 10.009,
+    "after_step_2": 3.378,
+    "after_step_3": 0.555,
+    "after_step_4": 0.546
+   }
+  },
+  "vase": {
+   "sample_s_until_latents": 60.67,
+   "sample_parts_s": {
+    "cond_moves": 3.44,
+    "cond_forward": 6.13,
+    "dit_moves": 3.36,
+    "encode_cond_with_moves": 13.07,
+    "dit_forward": 43.25,
+    "vae_moves": 1.15,
+    "export_with_moves": 4.04
+   },
+   "steps": 5,
+   "decode_s": {
+    "380": 7.51,
+    "256": 4.29,
+    "192": 4.08,
+    "128": 2.9
+   },
+   "decode_parts_s": {
+    "380": {
+     "dit_moves": 0.01,
+     "vae_moves": 0.99,
+     "vae_forward": 0.55,
+     "volume_decoding": 3.5,
+     "surface_extraction": 1.67,
+     "export_with_moves": 7.51
+    },
+    "256": {
+     "dit_moves": 0.01,
+     "vae_moves": 0.99,
+     "vae_forward": 0.55,
+     "volume_decoding": 1.52,
+     "surface_extraction": 0.57,
+     "export_with_moves": 4.29
+    },
+    "192": {
+     "dit_moves": 0.01,
+     "vae_moves": 1.0,
+     "vae_forward": 0.55,
+     "volume_decoding": 1.69,
+     "surface_extraction": 0.22,
+     "export_with_moves": 4.08
+    },
+    "128": {
+     "dit_moves": 0.05,
+     "vae_moves": 4.94,
+     "vae_forward": 2.75,
+     "volume_decoding": 27.19,
+     "surface_extraction": 0.9,
+     "export_with_moves": 38.86
+    }
+   },
+   "faces": {
+    "380": 542176,
+    "256": 238004,
+    "192": 135812,
+    "128": 59608
+   },
+   "chamfer_to_full_pct": {
+    "256": 0.629,
+    "192": 0.51,
+    "128": 0.749
+   },
+   "early_guess_192_chamfer_to_full_pct": {
+    "after_step_1": "no mesh",
+    "after_step_2": 7.572,
+    "after_step_3": 0.512,
+    "after_step_4": 0.51
+   }
+  },
+  "school_chair": {
+   "sample_s_until_latents": 60.54,
+   "sample_parts_s": {
+    "cond_moves": 3.34,
+    "cond_forward": 6.14,
+    "dit_moves": 3.38,
+    "encode_cond_with_moves": 13.04,
+    "dit_forward": 43.27,
+    "vae_moves": 1.07,
+    "export_with_moves": 3.93
+   },
+   "steps": 5,
+   "decode_s": {
+    "380": 7.59,
+    "256": 4.17,
+    "192": 4.06,
+    "128": 2.82
+   },
+   "decode_parts_s": {
+    "380": {
+     "dit_moves": 0.01,
+     "vae_moves": 1.0,
+     "vae_forward": 0.55,
+     "volume_decoding": 3.53,
+     "surface_extraction": 1.65,
+     "export_with_moves": 7.59
+    },
+    "256": {
+     "dit_moves": 0.01,
+     "vae_moves": 0.98,
+     "vae_forward": 0.55,
+     "volume_decoding": 1.47,
+     "surface_extraction": 0.52,
+     "export_with_moves": 4.17
+    },
+    "192": {
+     "dit_moves": 0.01,
+     "vae_moves": 1.0,
+     "vae_forward": 0.55,
+     "volume_decoding": 1.69,
+     "surface_extraction": 0.22,
+     "export_with_moves": 4.06
+    },
+    "128": {
+     "dit_moves": 0.05,
+     "vae_moves": 4.98,
+     "vae_forward": 2.75,
+     "volume_decoding": 26.49,
+     "surface_extraction": 0.95,
+     "export_with_moves": 38.12
+    }
+   },
+   "faces": {
+    "380": 520122,
+    "256": 228180,
+    "192": 129860,
+    "128": 57066
+   },
+   "chamfer_to_full_pct": {
+    "256": 0.574,
+    "192": 0.467,
+    "128": 0.677
+   },
+   "early_guess_192_chamfer_to_full_pct": {
+    "after_step_1": 10.399,
+    "after_step_2": 2.137,
+    "after_step_3": 0.533,
+    "after_step_4": 0.469
+   }
+  }
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "id": "spray_bottle",
+ "name": "All Purpose Cleaner",
+ "class": "bottle with trigger",
+ "size_hint": "about 32 cm tall",
+ "real_size_m": {
+  "x": 0.1568,
+  "y": 0.1174,
+  "z": 0.3197
+ },
+ "source": {
+  "polyhaven_id": "all_purpose_cleaner",
+  "page": "https://polyhaven.com/a/all_purpose_cleaner",
+  "authors": [
+   "Kuutti Siitonen"
+  ],
+  "license": "CC0",
+  "files_hash": "f72353a9465549c60a007a752a43ff66fd78ee64",
+  "dimensions_mm": [
+   156.8227931857109,
+   117.41002649068832,
+   319.7317017838941
+  ],
+  "polycount": 4624
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 2796,
+  "tris": 4624,
+  "sha256": "94b874249ae0cb18bb7842eae52742f89d7daac05623464025927c3c14c899f2",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

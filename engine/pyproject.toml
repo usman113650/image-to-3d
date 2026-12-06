@@ -18,6 +18,7 @@ dependencies = [
 rembg = ["rembg>=2.0.50"]  # background removal for photos without alpha
 meshlab = ["pymeshlab>=2023.12"]  # mesh clean-up and decimation before retopo
 app = ["fastapi>=0.115", "uvicorn>=0.30", "python-multipart>=0.0.9"]  # the local app server (M8)
+window = ["pywebview>=5"]  # the app in its own window on WebView2 (BSD); without it, a browser window
 test = ["pytest>=8", "httpx>=0.27"]
 
 [project.scripts]

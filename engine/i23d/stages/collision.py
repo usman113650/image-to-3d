@@ -36,6 +36,11 @@ class CollisionParams(Params):
     mcts_nodes: int = 10
     mcts_max_depth: int = 2
     resolution: int = 1000
+    # CoACD's time grows with the triangles it gets, and 8 pieces don't need LOD0's detail (alarm clock, 14k
+    # triangles: 430 s). It splits the smallest LOD with at least this many triangles that stays within
+    # `input_p99_pct` of LOD0; coverage is still measured on LOD0.
+    input_min_tris: int = 4000
+    input_p99_pct: float = 0.5
 
 
 def _decompose(m: trimesh.Trimesh, p: CollisionParams, max_hulls: int):
@@ -73,15 +78,22 @@ def _inside_hull(h: trimesh.Trimesh, q: np.ndarray, tol: float) -> np.ndarray:
 class Collision(Stage):
     id = "collision"
     title = "Collision shapes"
-    version = 1
+    version = 2
     Params = CollisionParams
-    needs = ("retopo", "bake")
+    needs = ("retopo", "bake", "lods")
     gates = {"covered_pct": (">=", 98.0), "max_hull_verts": ("<=", 255)}
 
     def run(self, ctx, p: CollisionParams) -> StageResult:
-        rt, bake = ctx.input("retopo"), ctx.input("bake")
+        rt, bake, lods = ctx.input("retopo"), ctx.input("bake"), ctx.input("lods")
         m = tris_mesh(bake.path("low_tris"))
         m.merge_vertices()
+        src, src_k = m, 0
+        fit = [r for r in lods.data.get("lods", [])
+               if r["tris"] >= p.input_min_tris and r["p99_pct"] <= p.input_p99_pct]
+        if fit:
+            r = min(fit, key=lambda r: r["tris"])
+            src, src_k = tris_mesh(lods.path(f"lod{r['k']}")), r["k"]
+            src.merge_vertices()
         platform = rt.data.get("budget", {}).get("platform", "pc")
         max_hulls = p.max_hulls or MAX_HULLS.get(platform, 8)
         warns = []
@@ -89,7 +101,7 @@ class Collision(Stage):
         ctx.progress(0.1, "splitting into convex pieces")
         if method == "coacd":
             try:
-                parts = _decompose(m, p, max_hulls)
+                parts = _decompose(src, p, max_hulls)
             except ImportError:
                 method = "hull"
                 warns.append(Warn("no_coacd", "CoACD isn't installed, so the collision is one convex hull (a "
@@ -97,7 +109,7 @@ class Collision(Stage):
         elif method != "hull":
             raise StageError(f"unknown collision method {method!r}", "use coacd or hull")
         if method == "hull":
-            parts = [_hull(np.asarray(m.vertices))]
+            parts = [_hull(np.asarray(m.vertices))]  # LOD0: it is quick, and LOD0 is what must be inside
         parts = [h for h in parts if len(h.vertices) >= 4 and h.volume > 0]
         if not parts:
             raise StageError("the convex decomposition gave no pieces", "set collision.method=hull")
@@ -120,7 +132,8 @@ class Collision(Stage):
                    "max_hull_verts": max(len(h.vertices) for h in parts),
                    "covered_pct": round(100 * float(cov.mean()), 2),
                    "excess_pct": round(100 * (hv / max(vol, 1e-12) - 1), 1),
-                   "watertight": bool(m.is_watertight)}
+                   "watertight": bool(m.is_watertight),
+                   "input_lod": src_k, "input_tris": len(src.faces)}
         if not m.is_watertight:
             warns.append(Warn("open_mesh", "LOD0 isn't closed, so excess_pct is measured against its convex hull",
                               "nothing to do"))

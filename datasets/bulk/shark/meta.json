@@ -1,0 +1,51 @@
+{
+ "id": "shark",
+ "name": "Bronze Shark Statue",
+ "class": "organic statue, fins",
+ "size_hint": "about 76 cm long",
+ "real_size_m": {
+  "x": 0.352,
+  "y": 0.7598,
+  "z": 0.4316
+ },
+ "source": {
+  "polyhaven_id": "bronze_shark_statue",
+  "page": "https://polyhaven.com/a/bronze_shark_statue",
+  "authors": [
+   "Tina"
+  ],
+  "license": "CC0",
+  "files_hash": "031779d644cba9325a5de998469f63d4b3056775",
+  "dimensions_mm": [
+   351.9585132598877,
+   759.7871422767639,
+   431.6019620746374
+  ],
+  "polycount": 7334
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 4526,
+  "tris": 7334,
+  "sha256": "2d77595b04ad6e65aaa3b22b764b895b15f4748dd4b15290aeedd0dcbf7cc2e2",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

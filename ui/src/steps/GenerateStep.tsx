@@ -54,6 +54,7 @@ export default function GenerateStep({ info, project, onDone, onRefresh, onBack,
   const [final, setFinal] = useState<EngineEvent | null>(null);
   const [now, setNow] = useState(Date.now() / 1000);
   const [stopping, setStopping] = useState(false);
+  const [rough, setRough] = useState(0); // count of rough-shape previews received this run
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
@@ -62,6 +63,7 @@ export default function GenerateStep({ info, project, onDone, onRefresh, onBack,
     setRows({});
     setFinal(null);
     setStopping(false);
+    setRough(0);
     const f = follow(project.id, (e) => {
       if (e.type === "job_start") {
         setOrder(e.stages ?? allStages);
@@ -70,6 +72,8 @@ export default function GenerateStep({ info, project, onDone, onRefresh, onBack,
         setRows((r) => ({ ...r, [e.stage!]: { status: "running", fraction: 0 } }));
       } else if (e.type === "progress" && e.stage) {
         setRows((r) => ({ ...r, [e.stage!]: { ...r[e.stage!], status: "running", fraction: e.fraction, message: e.message } }));
+      } else if (e.type === "preview") {
+        setRough((n) => n + 1);
       } else if (e.type === "stage_done" && e.stage) {
         setRows((r) => ({ ...r, [e.stage!]: { status: "done", cached: e.cached, seconds: e.seconds, summary: summary(e.stage!, e.metrics) } }));
       } else if (e.type === "job_failed") {
@@ -183,9 +187,11 @@ export default function GenerateStep({ info, project, onDone, onRefresh, onBack,
         </div>
       )}
 
-      {rows.scale?.status === "done" && !failed && (
-        <ShapePreview key={`${runId}`} url={`/api/projects/${project.id}/file/scale/scaled.glb?run=${runId}`} />
-      )}
+      {rows.scale?.status === "done" && !failed ? (
+        <ShapePreview key={`${runId}-final`} url={`/api/projects/${project.id}/file/scale/scaled.glb?run=${runId}`} />
+      ) : rough > 0 && !failed ? (
+        <ShapePreview key={`${runId}-rough`} rough url={`/api/projects/${project.id}/preview?run=${runId}&n=${rough}`} />
+      ) : null}
 
       <div className="card" style={{ padding: "6px 18px" }}>
         <div className="stage-list">

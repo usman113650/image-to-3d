@@ -75,3 +75,15 @@ def test_worker_ends_when_its_parent_dies(tmp_path):
             return
         time.sleep(0.25)
     raise AssertionError("the worker outlived its parent")
+
+
+def test_window_fits_a_small_or_scaled_screen():
+    from types import SimpleNamespace as N
+
+    from i23d.cli import window_size
+
+    # 1920x1080 at 150 % scaling is 1280x720 in the window's units: smaller than the wanted 1440x920
+    w, h, normal = window_size(N(screens=[N(width=1280, height=720)]))
+    assert w <= 1280 and h <= 720 and not normal  # opened maximised
+    assert window_size(N(screens=[N(width=2560, height=1440)])) == (1440, 920, True)
+    assert window_size(N(screens=[])) == (1440, 920, True)  # no screen info: the wanted size

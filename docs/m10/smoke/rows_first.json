@@ -1,0 +1,142 @@
+[
+ {
+  "asset": "tin_can",
+  "ok": false,
+  "error": "gate failed: export.reimport_ok = 0, needs == 1",
+  "stage_s": {
+   "ingest": 0.7,
+   "prepare": 6.04,
+   "generate": 94.21,
+   "scale": 1.14,
+   "retopo": 64.68,
+   "uv": 146.44,
+   "bake": 14.9,
+   "materials": 21.41,
+   "lods": 5.6,
+   "collision": 129.08,
+   "export": 11.0
+  },
+  "prepare_min_coverage": 0.3065,
+  "generate_s": 80.3,
+  "generate_faces": 1537208,
+  "scale_dims_m": [
+   0.1252,
+   0.15,
+   0.1292
+  ],
+  "scale_max_err_pct": 3.6,
+  "retopo_quads": 5122,
+  "retopo_target": 4741,
+  "retopo_quad_pct": 98.79,
+  "retopo_irregular_pct": 4.37,
+  "retopo_p99_pct": 0.393,
+  "retopo_dir": "D:\\i23d_out\\cache\\retopo\\2b775428f38324f2fad73c31",
+  "uv_res": 512,
+  "uv_coverage": 0.6363,
+  "uv_islands": 332,
+  "uv_stretch": 1.0061,
+  "uv_bad": 0,
+  "uv_px_per_m": 1339.3,
+  "uv_dir": "D:\\i23d_out\\cache\\uv\\7247cc601943c1853c6f5b95",
+  "colour_err": 0.0265,
+  "bake_err": 1.64,
+  "bake_err_nomap": 3.05,
+  "bake_s": 3.0,
+  "bake_device": "OPTIX: NVIDIA GeForce GTX 1070",
+  "bake_dir": "D:\\i23d_out\\cache\\bake\\95ab99a744c69b7313705770",
+  "lod_tris": [
+   10280,
+   5139,
+   2569,
+   1285
+  ],
+  "lod_err_ratio": 0.04,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": 7.7,
+  "coll_max_verts": 64,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 0,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_dir": "D:\\i23d_out\\cache\\export\\db4eaf6034943e52aeb6d62b",
+  "exp_warnings": [
+   "degenerate: dropped collapsed or folded-over triangles (they cover no surface): LOD0: 6, LOD1: 6, LOD2: 6, LOD3: 6",
+   "reimport: asset_LOD2.glb doesn't come back as written: only 99.3 % of polygons face the way their normals do",
+   "reimport: asset_LOD3.glb doesn't come back as written: only 97.65 % of polygons face the way their normals do",
+   "reimport: asset_LOD2.obj doesn't come back as written: only 99.3 % of polygons face the way their normals do",
+   "reimport: asset_LOD3.obj doesn't come back as written: only 97.65 % of polygons face the way their normals do",
+   "reimport: asset_LOD2.fbx doesn't come back as written: only 99.3 % of polygons face the way their normals do",
+   "reimport: asset_LOD3.fbx doesn't come back as written: only 97.65 % of polygons face the way their normals do",
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD2: 4 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD3: 9 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": [
+   "open_mesh: LOD0 isn't closed, so excess_pct is measured against its convex hull"
+  ],
+  "total_s": 497.9,
+  "probe_max_late_ms": 28,
+  "probe_late_500": 0,
+  "probe_min_free_gb": 2.6,
+  "chamfer_pct": 0.696,
+  "fscore_1": 0.8378,
+  "fail": [
+   "stopped: gate failed: export.reimport_ok = 0, needs == 1"
+  ]
+ },
+ {
+  "asset": "lantern",
+  "ok": false,
+  "error": "gate failed: bake.shading_err = 5.07, needs <= 3.0",
+  "stage_s": {
+   "ingest": 0.62,
+   "prepare": 3.25,
+   "generate": 76.78,
+   "scale": 0.34,
+   "retopo": 48.8,
+   "uv": 117.44,
+   "bake": 9.15
+  },
+  "prepare_min_coverage": 0.0879,
+  "generate_s": 73.8,
+  "generate_faces": 400988,
+  "scale_dims_m": [
+   0.1235,
+   0.29,
+   0.1046
+  ],
+  "scale_max_err_pct": 7.6,
+  "retopo_quads": 3668,
+  "retopo_target": 3536,
+  "retopo_quad_pct": 99.18,
+  "retopo_irregular_pct": 3.86,
+  "retopo_p99_pct": 0.72,
+  "retopo_dir": "D:\\i23d_out\\cache\\retopo\\ab28592a113301d1e5eb6291",
+  "uv_res": 512,
+  "uv_coverage": 0.6955,
+  "uv_islands": 230,
+  "uv_stretch": 1.1428,
+  "uv_bad": 0,
+  "uv_px_per_m": 1544.9,
+  "uv_dir": "D:\\i23d_out\\cache\\uv\\2eaba6ecafa60284c8e25092",
+  "bake_err": 5.07,
+  "bake_err_nomap": 6.94,
+  "bake_s": 2.4,
+  "bake_device": "OPTIX: NVIDIA GeForce GTX 1070",
+  "bake_dir": "D:\\i23d_out\\cache\\bake\\bb2953670b03e647fd6f8e36",
+  "total_s": 256.5,
+  "probe_max_late_ms": 2,
+  "probe_late_500": 0,
+  "probe_min_free_gb": 2.3,
+  "chamfer_pct": 0.868,
+  "fscore_1": 0.7722,
+  "fail": [
+   "stopped: gate failed: bake.shading_err = 5.07, needs <= 3.0"
+  ]
+ }
+]

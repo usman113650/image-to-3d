@@ -30,11 +30,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-REG = REPO / "datasets" / "regression"
+REG = REPO / "datasets" / os.environ.get("I23D_SET", "regression")  # I23D_SET=bulk: the M10 bulk set
 sys.path.insert(0, str(REPO / "engine"))
 
 from i23d.job import Job  # noqa: E402
@@ -42,6 +43,74 @@ from i23d.worker import Worker  # noqa: E402
 
 ORGANIC = {"bust", "apple"}  # the user would pick "organic" for these (creature, character, plant)
 ASSETS = ["drill", "hammer", "tv", "vase", "watering_can", "bucket", "bust", "school_chair", "armchair", "apple"]
+if REG.name != "regression":  # other sets list their objects (and which are organic) in sources.json
+    _src = json.loads((REG / "sources.json").read_text(encoding="utf-8"))["objects"]
+    ASSETS = [o["id"] for o in _src]
+    ORGANIC = {o["id"] for o in _src if o.get("organic")}
+
+
+def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
+    """Run one asset through the worker and return its row: one number per stage, plus the stage folders."""
+    meta = json.loads((REG / asset / "meta.json").read_text(encoding="utf-8"))
+    images = [REG / asset / p for p in meta["inputs"][a.method]]
+    job = Job(images=images, size=meta["size_hint"], params={"generate": {"model": a.generator},
+                                                    "retopo": {"kind": "organic" if asset in ORGANIC
+                                                               else "hard-surface"}},
+              formats=a.formats.split(","), stop_after=a.stop_after, name=f"{REG.name}_{asset}_{a.method}",
+              cache=Path(a.cache) if a.cache else None)
+    stages, dirs, last, warns, secs = {}, {}, {}, {}, {}
+    for ev in w.run(job):
+        if ev["type"] == "stage_done":
+            stages[ev["stage"]] = ev["metrics"]
+            secs[ev["stage"]] = ev.get("seconds")
+            dirs[ev["stage"]] = ev["dir"]
+            warns[ev["stage"]] = [w["code"] + ": " + w["message"] for w in ev["warnings"]]
+        last = ev
+    row = {"asset": asset, "ok": last.get("type") == "job_done", "error": last.get("error"), "stage_s": secs}
+    if "prepare" in stages:
+        row["prepare_min_coverage"] = stages["prepare"]["min_coverage"]
+    if "generate" in stages:
+        row["generate_s"] = stages["generate"]["generate_s"]
+        row["generate_faces"] = stages["generate"]["faces"]
+    if "scale" in stages:
+        s, gt = stages["scale"], meta["real_size_m"]
+        got = [s["width_m"], s["height_m"], s["depth_m"]]
+        want = [gt["x"], gt["z"], gt["y"]]
+        row["scale_dims_m"] = got
+        row["scale_max_err_pct"] = round(max(abs(g - t) / t for g, t in zip(got, want)) * 100, 1)
+    if "retopo" in stages:
+        r = stages["retopo"]
+        row.update({"retopo_quads": r["faces"], "retopo_target": r["target_quads"],
+                    "retopo_quad_pct": r["quad_pct"], "retopo_irregular_pct": r["irregular_pct"],
+                    "retopo_p99_pct": r["dist_p99_pct"], "retopo_dir": dirs["retopo"]})
+    if "uv" in stages:
+        u = stages["uv"]
+        row.update({"uv_res": u["res"], "uv_coverage": u["coverage"], "uv_islands": u["islands"],
+                    "uv_stretch": u["stretch"], "uv_bad": u["flipped"] + u["overlap_px"],
+                    "uv_px_per_m": u["px_per_m"], "uv_dir": dirs["uv"]})
+    if "materials" in stages:
+        row["colour_err"] = stages["materials"].get("colour_err")
+    if "bake" in stages:
+        b = stages["bake"]
+        row.update({"bake_err": b["shading_err"], "bake_err_nomap": b["shading_err_nomap"],
+                    "bake_s": round(sum(v for k, v in b.items() if k.startswith("bake_")), 1),
+                    "bake_device": b.get("device"), "bake_dir": dirs["bake"]})
+    if "lods" in stages:
+        lo = stages["lods"]
+        row.update({"lod_tris": [lo["lod0_tris"]] + [lo[f"lod{k}_tris"] for k in range(1, lo["lods"] + 1)],
+                    "lod_err_ratio": lo["err_ratio"]})
+    if "collision" in stages:
+        c = stages["collision"]
+        row.update({"coll_hulls": c["hulls"], "coll_covered": c["covered_pct"], "coll_excess": c["excess_pct"],
+                    "coll_max_verts": c["max_hull_verts"]})
+    if "export" in stages:
+        x = stages["export"]
+        row.update({"exp_val_err": x["validator_errors"], "exp_val_warn": x.get("validator_warnings"),
+                    "exp_reimport_ok": x["reimport_ok"], "exp_files": x.get("checked"),
+                    "exp_offset": x.get("offset_pct_max"), "exp_ndot": x.get("normal_dot_p1_min"),
+                    "exp_dir": dirs["export"], "exp_warnings": warns["export"],
+                    "lod_warnings": warns.get("lods"), "coll_warnings": warns.get("collision")})
+    return row
 
 
 def main() -> int:
@@ -61,62 +130,7 @@ def main() -> int:
     rows = []
     with Worker() as w:
         for asset in a.assets.split(","):
-            meta = json.loads((REG / asset / "meta.json").read_text(encoding="utf-8"))
-            images = [REG / asset / p for p in meta["inputs"][a.method]]
-            job = Job(images=images, size=meta["size_hint"], params={"generate": {"model": a.generator},
-                                                            "retopo": {"kind": "organic" if asset in ORGANIC
-                                                                       else "hard-surface"}},
-                      formats=a.formats.split(","), stop_after=a.stop_after, name=f"regression_{asset}_{a.method}",
-                      cache=Path(a.cache) if a.cache else None)
-            stages, dirs, last, warns = {}, {}, {}, {}
-            for ev in w.run(job):
-                if ev["type"] == "stage_done":
-                    stages[ev["stage"]] = ev["metrics"]
-                    dirs[ev["stage"]] = ev["dir"]
-                    warns[ev["stage"]] = [w["code"] + ": " + w["message"] for w in ev["warnings"]]
-                last = ev
-            row = {"asset": asset, "ok": last.get("type") == "job_done", "error": last.get("error")}
-            if "prepare" in stages:
-                row["prepare_min_coverage"] = stages["prepare"]["min_coverage"]
-            if "generate" in stages:
-                row["generate_s"] = stages["generate"]["generate_s"]
-                row["generate_faces"] = stages["generate"]["faces"]
-            if "scale" in stages:
-                s, gt = stages["scale"], meta["real_size_m"]
-                got = [s["width_m"], s["height_m"], s["depth_m"]]
-                want = [gt["x"], gt["z"], gt["y"]]
-                row["scale_dims_m"] = got
-                row["scale_max_err_pct"] = round(max(abs(g - t) / t for g, t in zip(got, want)) * 100, 1)
-            if "retopo" in stages:
-                r = stages["retopo"]
-                row.update({"retopo_quads": r["faces"], "retopo_target": r["target_quads"],
-                            "retopo_quad_pct": r["quad_pct"], "retopo_irregular_pct": r["irregular_pct"],
-                            "retopo_p99_pct": r["dist_p99_pct"], "retopo_dir": dirs["retopo"]})
-            if "uv" in stages:
-                u = stages["uv"]
-                row.update({"uv_res": u["res"], "uv_coverage": u["coverage"], "uv_islands": u["islands"],
-                            "uv_stretch": u["stretch"], "uv_bad": u["flipped"] + u["overlap_px"],
-                            "uv_px_per_m": u["px_per_m"], "uv_dir": dirs["uv"]})
-            if "bake" in stages:
-                b = stages["bake"]
-                row.update({"bake_err": b["shading_err"], "bake_err_nomap": b["shading_err_nomap"],
-                            "bake_s": round(sum(v for k, v in b.items() if k.startswith("bake_")), 1),
-                            "bake_device": b.get("device"), "bake_dir": dirs["bake"]})
-            if "lods" in stages:
-                lo = stages["lods"]
-                row.update({"lod_tris": [lo["lod0_tris"]] + [lo[f"lod{k}_tris"] for k in range(1, lo["lods"] + 1)],
-                            "lod_err_ratio": lo["err_ratio"]})
-            if "collision" in stages:
-                c = stages["collision"]
-                row.update({"coll_hulls": c["hulls"], "coll_covered": c["covered_pct"], "coll_excess": c["excess_pct"],
-                            "coll_max_verts": c["max_hull_verts"]})
-            if "export" in stages:
-                x = stages["export"]
-                row.update({"exp_val_err": x["validator_errors"], "exp_val_warn": x.get("validator_warnings"),
-                            "exp_reimport_ok": x["reimport_ok"], "exp_files": x.get("checked"),
-                            "exp_offset": x.get("offset_pct_max"), "exp_ndot": x.get("normal_dot_p1_min"),
-                            "exp_dir": dirs["export"], "exp_warnings": warns["export"],
-                            "lod_warnings": warns.get("lods"), "coll_warnings": warns.get("collision")})
+            row = collect(w, asset, a)
             rows.append(row)
             print(json.dumps(row), flush=True)
 

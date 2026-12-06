@@ -1,0 +1,51 @@
+{
+ "id": "school_desk",
+ "name": "School Desk 01",
+ "class": "table on thin tube legs",
+ "size_hint": "about 88 cm tall",
+ "real_size_m": {
+  "x": 0.7118,
+  "y": 0.546,
+  "z": 0.8826
+ },
+ "source": {
+  "polyhaven_id": "SchoolDesk_01",
+  "page": "https://polyhaven.com/a/SchoolDesk_01",
+  "authors": [
+   "Ethan Place"
+  ],
+  "license": "CC0",
+  "files_hash": "6de377a9a619e91fff0b2b89a601e99e408b29a0",
+  "dimensions_mm": [
+   711.7760181427002,
+   545.9675788879395,
+   882.6298794883769
+  ],
+  "polycount": 4162
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 3206,
+  "tris": 4162,
+  "sha256": "3663ad01e68aaafe86d5bdde9f446aab394ac80f8c549d2f298399098017b589",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

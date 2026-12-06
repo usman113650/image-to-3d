@@ -51,10 +51,13 @@ def write_uv_obj(path, verts, faces, uv, mtl: str | None = None) -> None:
             c += len(p)
 
 
+RETRY_ASPECT = 1.2  # on a retry, charts 1.8 times longer than wide or more are cut (blender/uv.py rounds)
+
+
 class UV(Stage):
     id = "uv"
     title = "UV unwrap and pack"
-    version = 2
+    version = 3  # 3: a second cut + pack with shorter charts when the fill misses the gate (M10)
     Params = UVParams
     needs = ("retopo",)
     gates = {"flipped": ("==", 0), "overlap_px": ("==", 0), "outside": ("==", 0), "coverage": (">=", 0.55),
@@ -98,34 +101,46 @@ class UV(Stage):
         platform = p.platform or rt.data.get("budget", {}).get("platform", "pc")
         V, F, fixed = tidy(*read_obj(rt.path("mesh")))
         BL.save_mesh(ctx.dir / "in.npz", V, F)
-        ctx.progress(0.05, "cutting and flattening charts (Blender)")
-        try:
-            r = BL.run("uv.py", {"mesh": str(ctx.dir / "in.npz"), "out": str(ctx.dir / "flat.npz"), "method": "charts",
-                                 "angle_limit": p.angle_limit, "max_aspect": p.max_aspect,
-                                 "min_solidity": p.min_solidity, "min_chart_faces": p.min_chart_faces,
-                                 "pack": "both" if p.packer == "best" else "none" if p.packer == "i23d" else "blender",
-                                 "margin": 1 / 256}, ctx.dir / "blender")
-        except BL.BlenderError as e:
-            raise StageError(str(e), "see blender/uv_log.txt in the stage folder") from None
-        ctx.check_cancelled()
-        flat = np.load(ctx.dir / "flat.npz")
         starts = np.concatenate([[0], np.cumsum([len(f) for f in F])[:-1]])
         corners = [np.arange(s, s + len(f)) for s, f in zip(starts, F)]
-        # Texture size: the target density over the surface the charts will cover. Coverage is only known
-        # after packing, so pack at a first guess, then once more if the measured coverage needs another size.
-        tex = texel.texture_size(V, F, platform, p.px_per_m)
         area = texel.surface_area(V, F)
-        info: dict = {}
-        isolated: list[int] = []
-        for _ in range(2):
-            ctx.progress(0.5, f"packing charts for a {tex.res} px texture")
-            uv, info, isolated = self._pack(p, F, V, corners, flat, tex)
-            need = math.sqrt(area / max(_cov(F, uv, tex.res), 0.05)) * tex.px_per_m
-            res = min(max(1 << math.ceil(math.log2(max(need, 1))), texel.MIN_RES), texel.MAX_RES)
-            if res == tex.res:
+        # Long charts are cut at max_aspect. A wide band (a barrel's side, about 2:1) still fills a square badly
+        # next to round caps, so if the fill misses the gate, the charts are cut shorter once and packed again;
+        # the better layout is kept.
+        best = None
+        for aspect in dict.fromkeys([p.max_aspect, min(p.max_aspect, RETRY_ASPECT)]):
+            ctx.progress(0.05, "cutting and flattening charts (Blender)")
+            try:
+                r = BL.run("uv.py", {"mesh": str(ctx.dir / "in.npz"), "out": str(ctx.dir / "flat.npz"),
+                                     "method": "charts", "angle_limit": p.angle_limit, "max_aspect": aspect,
+                                     "min_solidity": p.min_solidity, "min_chart_faces": p.min_chart_faces,
+                                     "pack": "both" if p.packer == "best" else "none" if p.packer == "i23d" else "blender",
+                                     "margin": 1 / 256}, ctx.dir / "blender")
+            except BL.BlenderError as e:
+                raise StageError(str(e), "see blender/uv_log.txt in the stage folder") from None
+            ctx.check_cancelled()
+            flat = np.load(ctx.dir / "flat.npz")
+            # Texture size: the target density over the surface the charts will cover. Coverage is only known
+            # after packing, so pack at a first guess, then once more if the measured coverage needs another size.
+            tex = texel.texture_size(V, F, platform, p.px_per_m)
+            info: dict = {}
+            isolated: list[int] = []
+            for _ in range(2):
+                ctx.progress(0.5, f"packing charts for a {tex.res} px texture")
+                uv, info, isolated = self._pack(p, F, V, corners, flat, tex)
+                need = math.sqrt(area / max(_cov(F, uv, tex.res), 0.05)) * tex.px_per_m
+                res = min(max(1 << math.ceil(math.log2(max(need, 1))), texel.MIN_RES), texel.MAX_RES)
+                if res == tex.res:
+                    break
+                tex = texel.Texel(res=res, px_per_m=tex.px_per_m, margin_px=max(2, res // 256),
+                                  capped=need > texel.MAX_RES)
+            cov = _cov(F, uv, tex.res)
+            info["max_aspect"] = aspect
+            if best is None or cov > best[0]:
+                best = (cov, r, tex, uv, info, isolated)
+            if cov >= self.gates["coverage"][1]:
                 break
-            tex = texel.Texel(res=res, px_per_m=tex.px_per_m, margin_px=max(2, res // 256),
-                              capped=need > texel.MAX_RES)
+        _, r, tex, uv, info, isolated = best
         ctx.progress(0.8, "measuring the layout")
         m = uvq.uv_metrics(V, F, uv, tex.res)
         m["density_ok"] = int(m["px_per_m"] >= tex.px_per_m * 0.98 or tex.capped)

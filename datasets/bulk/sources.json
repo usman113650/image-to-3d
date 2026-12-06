@@ -1,0 +1,189 @@
+{
+ "about": "M10 bulk test set: 25 objects the pipeline has never seen, all CC0 from Poly Haven. Built the same way as the regression set (I23D_SET=bulk with scripts/regression/). Not used for tuning: a fix must name a general failure. organic = the user would pick organic in the app. front_yaw_deg follows the regression rule (front shows the widest side). Textures at 1k to keep the download small; inputs are 1024 px renders. bench_vice was replaced by blowtorch (2026-12-05): its source file has geometry far outside the vice (bounds 2 m for a 40 cm object). Size hints must state a measured side (meta.json real_size_m): alarm_clock's first hint came from Poly Haven's listed size (23 cm wide) while the model measures 13 x 7 x 17 cm, so it was corrected (2026-12-05).",
+ "env_hdri": {
+  "polyhaven_id": "lebombo",
+  "res": "2k",
+  "format": "hdr"
+ },
+ "texture_res": "1k",
+ "objects": [
+  {
+   "id": "barrel",
+   "polyhaven_id": "Barrel_01",
+   "class": "round / lathe, metal drum",
+   "size_hint": "about 88 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "camera",
+   "polyhaven_id": "Camera_01",
+   "class": "small hard-surface, lens",
+   "size_hint": "about 26 cm long",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "cash_register",
+   "polyhaven_id": "CashRegister_01",
+   "class": "boxy, keys and drawer",
+   "size_hint": "about 62 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "nightstand",
+   "polyhaven_id": "ClassicNightstand_01",
+   "class": "boxy furniture, drawers, legs",
+   "size_hint": "about 70 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "green_chair",
+   "polyhaven_id": "GreenChair_01",
+   "class": "upholstered chair",
+   "size_hint": "about 106 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "lantern",
+   "polyhaven_id": "Lantern_01",
+   "class": "thin frame, glass, handle hole",
+   "size_hint": "about 29 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "megaphone",
+   "polyhaven_id": "Megaphone_01",
+   "class": "cone with handle",
+   "size_hint": "about 37 cm long",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "ottoman",
+   "polyhaven_id": "Ottoman_01",
+   "class": "soft, tufted",
+   "size_hint": "about 88 cm wide",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "rocking_chair",
+   "polyhaven_id": "Rockingchair_01",
+   "class": "thin curved rails and spindles",
+   "size_hint": "about 99 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "school_desk",
+   "polyhaven_id": "SchoolDesk_01",
+   "class": "table on thin tube legs",
+   "size_hint": "about 88 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "ukulele",
+   "polyhaven_id": "Ukulele_01",
+   "class": "thin neck, flat body",
+   "size_hint": "about 53 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "wet_floor_sign",
+   "polyhaven_id": "WetFloorSign_01",
+   "class": "A-frame, thin panels",
+   "size_hint": "about 63 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "wrench",
+   "polyhaven_id": "adjustable_wrench",
+   "class": "flat thin tool",
+   "size_hint": "about 25 cm long",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "alarm_clock",
+   "polyhaven_id": "alarm_clock_01",
+   "class": "small round with bells and legs",
+   "size_hint": "about 17 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "spray_bottle",
+   "polyhaven_id": "all_purpose_cleaner",
+   "class": "jug with screw cap",
+   "size_hint": "about 32 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "blowtorch",
+   "polyhaven_id": "brass_blowtorch",
+   "class": "metal tool, nozzle and knob",
+   "size_hint": "about 26 cm long",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "binoculars",
+   "polyhaven_id": "binoculars",
+   "class": "twin tubes",
+   "size_hint": "about 29 cm long",
+   "front_yaw_deg": 90
+  },
+  {
+   "id": "boombox",
+   "polyhaven_id": "boombox",
+   "class": "boxy with handle",
+   "size_hint": "about 72 cm wide",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "brass_pot",
+   "polyhaven_id": "brass_pot_01",
+   "class": "round metal container",
+   "size_hint": "about 29 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "bull_head",
+   "polyhaven_id": "bull_head",
+   "class": "organic sculpture, horns",
+   "size_hint": "about 43 cm tall",
+   "front_yaw_deg": 0,
+   "organic": true
+  },
+  {
+   "id": "tin_can",
+   "polyhaven_id": "can_rusted",
+   "class": "simple cylinder",
+   "size_hint": "about 15 cm tall",
+   "front_yaw_deg": 0
+  },
+  {
+   "id": "elephant",
+   "polyhaven_id": "carved_wooden_elephant",
+   "class": "small organic figurine",
+   "size_hint": "about 11 cm long",
+   "front_yaw_deg": 0,
+   "organic": true
+  },
+  {
+   "id": "shark",
+   "polyhaven_id": "bronze_shark_statue",
+   "class": "organic statue, fins",
+   "size_hint": "about 76 cm long",
+   "front_yaw_deg": 0,
+   "organic": true
+  },
+  {
+   "id": "cardboard_box",
+   "polyhaven_id": "cardboard_box_01",
+   "class": "box with open flaps",
+   "size_hint": "about 34 cm tall",
+   "front_yaw_deg": 90
+  },
+  {
+   "id": "bar_stool",
+   "polyhaven_id": "bar_chair_round_01",
+   "class": "stool on thin legs",
+   "size_hint": "about 75 cm tall",
+   "front_yaw_deg": 0
+  }
+ ]
+}

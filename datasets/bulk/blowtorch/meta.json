@@ -1,0 +1,51 @@
+{
+ "id": "blowtorch",
+ "name": "Brass Blowtorch",
+ "class": "metal tool, nozzle and knob",
+ "size_hint": "about 26 cm long",
+ "real_size_m": {
+  "x": 0.1294,
+  "y": 0.2593,
+  "z": 0.2106
+ },
+ "source": {
+  "polyhaven_id": "brass_blowtorch",
+  "page": "https://polyhaven.com/a/brass_blowtorch",
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "license": "CC0",
+  "files_hash": "b190463f704e8050e567cf00ce3913848a3271aa",
+  "dimensions_mm": [
+   129.4436901807785,
+   259.2874839901924,
+   210.61663329601288
+  ],
+  "polycount": 11750
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 8060,
+  "tris": 11750,
+  "sha256": "8e057e0e9e8c36e58e9b5b9887b3e5e1bae4884137d758123c7c3745daf9145d",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh"
+ },
+ "inputs": {
+  "A_one_photo": [
+   "inputs/A_one_photo/00.png"
+  ],
+  "B_few_photos": [
+   "inputs/B_few_photos/00_front.png",
+   "inputs/B_few_photos/01_right.png",
+   "inputs/B_few_photos/02_back.png",
+   "inputs/B_few_photos/03_left.png"
+  ],
+  "C_hero": [],
+  "D_multiview": []
+ },
+ "cameras": "render_info.json",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}
