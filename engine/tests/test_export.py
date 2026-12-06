@@ -102,6 +102,27 @@ def test_reimport_comparison_catches_what_breaks(tmp_path, change, needle):
         assert compare("asset.obj", "obj", [pc], True, tmp_path / "d.npz", rec, 0.5, ExportParams())["ok"]
 
 
+def test_a_vertex_left_on_no_polygon_doesnt_count_as_size_change(tmp_path):
+    """A sliver (zero-area needle) out past the object is dropped, leaving its tip on no polygon: .glb leaves
+    it out, so the size check must look at used vertices only (B4/A2 boombox)."""
+    pc = cube_piece()
+    tip = len(pc.verts)
+    a, b = pc.corners[0], pc.corners[1]
+    pc.verts = np.vstack([pc.verts, pc.verts[a] + 3 * (pc.verts[b] - pc.verts[a])])  # on the line a-b
+    pc.normals = np.vstack([pc.normals, [[0.0, 1.0, 0.0]]])
+    pc.corners = np.concatenate([pc.corners, [a, b, tip]])
+    pc.sizes = np.concatenate([pc.sizes, [3]])
+    pc.uv = np.vstack([pc.uv, pc.uv[:3]])
+    assert pc.drop_degenerate() == 1
+    used = np.unique(pc.corners)
+    remap = np.full(len(pc.verts), -1)
+    remap[used] = np.arange(len(used))
+    glb = Piece("asset", pc.verts[used], pc.sizes, remap[pc.corners], pc.uv, pc.normals[used])
+    fake_dump(tmp_path / "d.npz", glb)
+    row = compare("asset.glb", "glb", [pc], True, tmp_path / "d.npz", REC, 0.5, ExportParams())
+    assert row["ok"] and row["offset_pct"] == 0, row["problems"]
+
+
 def test_simplified_hull_still_contains_every_point():
     rng = np.random.default_rng(0)
     p = rng.normal(size=(3000, 3)) * [0.3, 0.1, 0.05]
