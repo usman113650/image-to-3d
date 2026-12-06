@@ -228,7 +228,7 @@ def write_obj(path, pc: Piece, mtl: str | None, obj_name: str | None = None, off
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 10  # 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals
+    version = 11  # 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}

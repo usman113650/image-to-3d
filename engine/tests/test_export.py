@@ -45,6 +45,26 @@ def test_glb_passes_the_khronos_validator(tmp_path):
         assert r["errors"] == 0 and r["warnings"] == 0, r["messages"]
 
 
+def test_zero_tangents_and_normals_are_written_unit_length(tmp_path):
+    """MikkTSpace gives a zero tangent where a decimated LOD's UVs collapse (B3 boombox LOD1, bar_stool LOD3:
+    ACCESSOR_VECTOR3_NON_UNIT)."""
+    pc = cube_piece()
+    pc.normals = np.asarray(pc.normals, np.float64).copy()
+    pc.normals[0] = 0.0
+    t = np.zeros((len(pc.corners), 4))
+    t[:, 0], t[:, 3] = 1.0, 1.0
+    t[:5, :3] = 0.0
+    nd = glb_node(pc, t, None)
+    G.write_glb(tmp_path / "z.glb", [nd])
+    n = G.unit_rows(nd.normals, np.array([0.0, 1.0, 0.0]))
+    tt = G.unit_rows(nd.tangents[:, :3], n)
+    assert np.allclose(np.linalg.norm(n, axis=1), 1) and np.allclose(np.linalg.norm(tt, axis=1), 1)
+    assert np.abs((n * tt).sum(1)[np.linalg.norm(nd.tangents[:, :3], axis=1) == 0]).max() < 1e-9
+    if gltfcheck.find_node() is not None:
+        rep = gltfcheck.validate([tmp_path / "z.glb"], tmp_path / "v.json")
+        assert all(r["errors"] == 0 for r in rep.values()), rep
+
+
 def fake_dump(path, pc, verts=None, normals=None):
     C = pc.corners
     np.savez(path, n=1, v0=pc.verts if verts is None else verts, s0=pc.sizes, c0=C,
