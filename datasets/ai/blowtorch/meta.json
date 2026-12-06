@@ -1,0 +1,75 @@
+{
+ "id": "blowtorch",
+ "name": "Brass Blowtorch",
+ "class": "metal tool, nozzle and knob",
+ "size_hint": "about 26 cm long",
+ "real_size_m": {
+  "x": 0.1294,
+  "y": 0.2593,
+  "z": 0.2106
+ },
+ "organic": false,
+ "source": {
+  "set": "bulk",
+  "polyhaven_id": "brass_blowtorch",
+  "page": "https://polyhaven.com/a/brass_blowtorch",
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "license": "CC0",
+  "files_hash": "b190463f704e8050e567cf00ce3913848a3271aa",
+  "dimensions_mm": [
+   129.4436901807785,
+   259.2874839901924,
+   210.61663329601288
+  ],
+  "polycount": 11750
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 8060,
+  "tris": 11750,
+  "sha256": "8e057e0e9e8c36e58e9b5b9887b3e5e1bae4884137d758123c7c3745daf9145d",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh",
+  "albedo_views": [
+   "gt/albedo/turn_000.png",
+   "gt/albedo/turn_045.png",
+   "gt/albedo/turn_090.png",
+   "gt/albedo/turn_135.png",
+   "gt/albedo/turn_180.png",
+   "gt/albedo/turn_225.png",
+   "gt/albedo/turn_270.png",
+   "gt/albedo/turn_315.png",
+   "gt/albedo/view_AI_multi_00_front.png",
+   "gt/albedo/view_AI_multi_01_right.png",
+   "gt/albedo/view_AI_multi_02_back.png",
+   "gt/albedo/view_AI_multi_03_left.png",
+   "gt/albedo/view_AI_one_image_00.png"
+  ],
+  "albedo_note": "true base colour (no light), undeformed object, 512 px; cameras in ai_render.json gt_views"
+ },
+ "inputs": {
+  "AI_one_image": [
+   "inputs/AI_one_image/00.png"
+  ],
+  "AI_multi": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/01_right.png",
+   "inputs/AI_multi/02_back.png",
+   "inputs/AI_multi/03_left.png"
+  ],
+  "AI_two_views": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/02_back.png"
+  ]
+ },
+ "truth_views": [
+  "AI_multi/00_front.png",
+  "AI_one_image/00.png"
+ ],
+ "faults": "ai_render.json views: camera, lens, light, shape change, extra detail, 2D post",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

@@ -1,0 +1,75 @@
+{
+ "id": "rocking_chair",
+ "name": "Rockingchair 01",
+ "class": "thin curved rails and spindles",
+ "size_hint": "about 99 cm tall",
+ "real_size_m": {
+  "x": 0.7081,
+  "y": 0.8335,
+  "z": 0.9949
+ },
+ "organic": false,
+ "source": {
+  "set": "bulk",
+  "polyhaven_id": "Rockingchair_01",
+  "page": "https://polyhaven.com/a/Rockingchair_01",
+  "authors": [
+   "Jorge Camacho"
+  ],
+  "license": "CC0",
+  "files_hash": "cad30a6e8f6569971447bd4d7c4d9064ca17aec3",
+  "dimensions_mm": [
+   708.1280946731567,
+   833.482027053833,
+   994.9284568428993
+  ],
+  "polycount": 11866
+ },
+ "ground_truth": {
+  "file": "gt/mesh.glb",
+  "units": "m",
+  "up": "+Y (glTF), +Z in Blender",
+  "placement": "standing on the floor, centred in x/y, front faces -Y in Blender",
+  "verts": 10017,
+  "tris": 11866,
+  "sha256": "e4c8b1fb450ad83e4f1c82b0715ef1e02ec96a9e1262c91771a2103c5d5d2746",
+  "note": "game-asset mesh: some fine detail lives only in the normal map, so the renders show slightly more detail than this mesh",
+  "albedo_views": [
+   "gt/albedo/turn_000.png",
+   "gt/albedo/turn_045.png",
+   "gt/albedo/turn_090.png",
+   "gt/albedo/turn_135.png",
+   "gt/albedo/turn_180.png",
+   "gt/albedo/turn_225.png",
+   "gt/albedo/turn_270.png",
+   "gt/albedo/turn_315.png",
+   "gt/albedo/view_AI_multi_00_front.png",
+   "gt/albedo/view_AI_multi_01_right.png",
+   "gt/albedo/view_AI_multi_02_back.png",
+   "gt/albedo/view_AI_multi_03_left.png",
+   "gt/albedo/view_AI_one_image_00.png"
+  ],
+  "albedo_note": "true base colour (no light), undeformed object, 512 px; cameras in ai_render.json gt_views"
+ },
+ "inputs": {
+  "AI_one_image": [
+   "inputs/AI_one_image/00.png"
+  ],
+  "AI_multi": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/01_right.png",
+   "inputs/AI_multi/02_back.png",
+   "inputs/AI_multi/03_left.png"
+  ],
+  "AI_two_views": [
+   "inputs/AI_multi/00_front.png",
+   "inputs/AI_multi/02_back.png"
+  ]
+ },
+ "truth_views": [
+  "AI_multi/00_front.png",
+  "AI_one_image/00.png"
+ ],
+ "faults": "ai_render.json views: camera, lens, light, shape change, extra detail, 2D post",
+ "rendered_with": "Blender 4.5.10 LTS, Cycles, OPTIX: NVIDIA GeForce GTX 1070"
+}

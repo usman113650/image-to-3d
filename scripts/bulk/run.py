@@ -1,16 +1,22 @@
-"""M10 bulk test: every object in datasets/bulk through the whole pipeline, judged by one pass rule.
+"""Bulk test: every object in a set through the whole pipeline; success and accuracy reported separately.
 
   set I23D_SET=bulk
   C:/i23d/venv/Scripts/python.exe scripts/bulk/run.py --method B_few_photos --out D:/i23d_out/m10/B
   C:/i23d/venv/Scripts/python.exe scripts/bulk/run.py --report D:/i23d_out/m10/B/rows.json   # table + sheet only
+  set I23D_SET=ai
+  C:/i23d/venv/Scripts/python.exe scripts/bulk/run.py --method AI_multi --out D:/i23d_out/r0/AI_multi
 
-One worker for the whole set, the way the app keeps one open. An object passes when:
+Success (PLAN2 requirement 6): the run ends with an exported asset whose files all re-import cleanly.
+Accuracy: success, and the object passes the quality bar below. One worker for the whole set, the way the app
+keeps one open. An object passes the bar when:
   * the job finishes, which means every stage gate held (retopo, UV, bake, materials, LODs, collision, export);
   * shape: the final quads are within CHAMFER_MAX % of the true object's diagonal (Chamfer after pose and scale
     alignment, scripts/bakeoff/score.py, the same measure M2 used to pick the generator);
   * size: each real dimension is within SIZE_MAX % of the truth, or within THIN_MAX % of the longest side (a thin
     side of 3 cm is a few mm off at most, which is all a relative error says there);
-  * time: the whole run of that object, start to export, takes at most TIME_MAX s.
+  * time: the whole run of that object, start to export, takes at most TIME_MAX s;
+  * texture (sets with true colour views, i.e. datasets/ai): the base colour seen from the truth image's camera is
+    within TEX_MAX of the true albedo (scripts/ai/texture_score.py). TEX_MAX is provisional: R3 sets the final bar.
 Writes rows.json (updated after every object, so a long run can be resumed with --resume), table.md and
 sheet.jpg (input photo next to the exported LOD0 for every object, labelled pass / fail and why).
 
@@ -39,6 +45,8 @@ CHAMFER_MAX = 1.5  # % of the diagonal; M2 means were 0.83 (Hunyuan mv, B) and 1
 SIZE_MAX = 15.0    # %; the regression mean is 8.5 %, thin sides run higher
 THIN_MAX = 2.0     # % of the longest side: the allowance for thin sides
 TIME_MAX = 600.0   # s; the plan's first guess for a GTX 1070 was 10 min per asset
+TEX_MAX = 0.10     # mean |sRGB| difference to the true albedo at the truth view; provisional (R0), R3 decides
+TRUTH_VIEW = {"AI_one_image": "gt/albedo/view_AI_one_image_00.png"}  # others: the front image's camera
 
 
 class Probe:
@@ -90,6 +98,29 @@ def shape_score(row: dict) -> dict:
     return {"chamfer_pct": s["chamfer_pct"], "fscore_1": s["fscore_1"]}
 
 
+def texture(row: dict, method: str, out: Path) -> dict:
+    """Base colour against the true colour views, where the set has them (datasets/ai)."""
+    if not row.get("exp_dir") or not (REG / row["asset"] / "gt" / "albedo").exists():
+        return {}
+    sys.path.insert(0, str(REPO / "scripts" / "ai"))
+    from texture_score import texture_score
+
+    tv = TRUTH_VIEW.get(method, "gt/albedo/view_AI_multi_00_front.png")
+    (out / "review").mkdir(exist_ok=True)
+    try:
+        t = texture_score(str(Path(row["exp_dir"]) / "asset.glb"), REG / row["asset"], tv,
+                          out / "review" / f"{row['asset']}_texture.jpg")
+    except Exception as e:  # report, don't stop the bulk run
+        return {"tex_error": repr(e)}
+    t.pop("tex_views")
+    return t
+
+
+def success(row: dict) -> bool:
+    """An exported asset whose every written file re-imports cleanly."""
+    return bool(row.get("ok") and row.get("exp_reimport_ok") == 1 and (row.get("exp_files") or 0) > 0)
+
+
 def judge(row: dict) -> list[str]:
     """Reasons an object fails; empty means it passes."""
     why = []
@@ -110,21 +141,35 @@ def judge(row: dict) -> list[str]:
     t = row.get("total_s")
     if t is not None and t > TIME_MAX:
         why.append(f"time {t:.0f} s > {TIME_MAX:.0f}")
+    te = row.get("tex_hero_err")
+    if te is not None and te > TEX_MAX:
+        why.append(f"texture {te:.3f} > {TEX_MAX}")
+    elif row.get("tex_error"):
+        why.append("texture not scored")
     return why
 
 
 def table(rows: list[dict], method: str) -> str:
     n_pass = sum(not r["fail"] for r in rows)
-    out = [f"# Bulk test, {method}: {n_pass} of {len(rows)} pass ({100 * n_pass / max(len(rows), 1):.0f} %)", "",
+    n_ok = sum(r["success"] for r in rows)
+    pc = lambda n: f"{100 * n / max(len(rows), 1):.0f} %"  # noqa: E731
+    tex = any("tex_hero_err" in r for r in rows)
+    out = [f"# Bulk test, {REG.name} / {method}: success {n_ok} of {len(rows)} ({pc(n_ok)}), "
+           f"accuracy {n_pass} of {len(rows)} ({pc(n_pass)})", "",
+           "Success = an exported asset whose files all re-import. Accuracy = success and the bar below.", "",
            f"Pass = every stage gate, shape Chamfer <= {CHAMFER_MAX} % of the diagonal, every side within "
-           f"{SIZE_MAX:.0f} % (or {THIN_MAX:.0f} % of the longest side), <= {TIME_MAX:.0f} s.", "",
-           "| object | pass | shape % | F@1% | size err % | total s | generate s | quads | UV fill | bake err % | colour err | "
-           "worst timer lag ms | min free GB | why |", "|-|-|-|-|-|-|-|-|-|-|-|-|-|-|"]
+           f"{SIZE_MAX:.0f} % (or {THIN_MAX:.0f} % of the longest side), <= {TIME_MAX:.0f} s"
+           + (f", texture error at the truth view <= {TEX_MAX} (provisional)." if tex else "."), "",
+           "| object | success | accurate | shape % | F@1% | size err % | total s | generate s | quads | UV fill | "
+           "bake err % | colour err | tex err truth | tex err turns | tex SSIM | worst timer lag ms | min free GB | why |",
+           "|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|"]
     for r in rows:
-        out.append(f"| {r['asset']} | {'yes' if not r['fail'] else '**no**'} | {r.get('chamfer_pct', '')} | "
+        out.append(f"| {r['asset']} | {'yes' if r['success'] else '**no**'} | {'yes' if not r['fail'] else '**no**'} | "
+                   f"{r.get('chamfer_pct', '')} | "
                    f"{r.get('fscore_1', '')} | {r.get('scale_max_err_pct', '')} | {r.get('total_s', '')} | "
                    f"{r.get('generate_s', '')} | {r.get('retopo_quads', '')} | {r.get('uv_coverage', '')} | "
-                   f"{r.get('bake_err', '')} | {r.get('colour_err', '')} | {r.get('probe_max_late_ms', '')} | "
+                   f"{r.get('bake_err', '')} | {r.get('colour_err', '')} | {r.get('tex_hero_err', '')} | "
+                   f"{r.get('tex_turns_err', '')} | {r.get('tex_turns_ssim', '')} | {r.get('probe_max_late_ms', '')} | "
                    f"{r.get('probe_min_free_gb', '')} | {'; '.join(r['fail'])} |")
     done = [r for r in rows if r.get("total_s")]
     if done:
@@ -133,6 +178,11 @@ def table(rows: list[dict], method: str) -> str:
     ch = [r["chamfer_pct"] for r in rows if r.get("chamfer_pct") is not None]
     if ch:
         out.append(f"Shape: mean Chamfer {sum(ch) / len(ch):.2f} % (M2 regression mean: 0.83 % B, 1.00 % A).")
+    for k, name in (("tex_hero_err", "texture error at the truth view"), ("tex_turns_err", "texture error, 8 turns"),
+                    ("tex_turns_ssim", "texture SSIM, 8 turns")):
+        v = [r[k] for r in rows if r.get(k) is not None]
+        if v:
+            out.append(f"Texture: mean {name} {sum(v) / len(v):.3f}.")
     return "\n".join(out) + "\n"
 
 
@@ -182,6 +232,7 @@ def report(rows: list[dict], method: str, out: Path) -> None:
         if "size_true_m" not in r:
             gt = json.loads((REG / r["asset"] / "meta.json").read_text(encoding="utf-8"))["real_size_m"]
             r["size_true_m"] = [gt["x"], gt["z"], gt["y"]]
+        r["success"] = success(r)
         r["fail"] = judge(r)
     (out / "rows.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
     md = table(rows, method)
@@ -192,7 +243,8 @@ def report(rows: list[dict], method: str, out: Path) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--method", default="B_few_photos", help="B_few_photos (2-4 photos) or A_one_photo")
+    ap.add_argument("--method", default="B_few_photos", help="B_few_photos (2-4 photos) or A_one_photo; on the ai "
+                    "set AI_multi, AI_two_views or AI_one_image")
     ap.add_argument("--assets", default=",".join(ASSETS))
     ap.add_argument("--out", default=None)
     ap.add_argument("--resume", action="store_true", help="skip objects already in <out>/rows.json")
@@ -209,7 +261,7 @@ def main() -> int:
     from i23d.job import default_home
     from i23d.worker import Worker
 
-    out = Path(a.out or default_home() / "m10" / a.method)
+    out = Path(a.out or default_home() / ("m10" if REG.name == "bulk" else REG.name) / a.method)
     out.mkdir(parents=True, exist_ok=True)
     rows_path = out / "rows.json"
     rows = json.loads(rows_path.read_text(encoding="utf-8")) if a.resume and rows_path.exists() else []
@@ -229,12 +281,14 @@ def main() -> int:
             gt = meta["real_size_m"]
             row["size_true_m"] = [gt["x"], gt["z"], gt["y"]]  # engine (width, height, depth) = Blender (x, z, y)
             row.update(shape_score(row))
+            row.update(texture(row, a.method, out))
             review_images(row, out)
+            row["success"] = success(row)
             row["fail"] = judge(row)
             rows.append(row)
             rows_path.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
-            print(json.dumps({k: row.get(k) for k in ("asset", "ok", "total_s", "chamfer_pct", "scale_max_err_pct",
-                                                       "fail")}), flush=True)
+            print(json.dumps({k: row.get(k) for k in ("asset", "ok", "success", "total_s", "chamfer_pct",
+                                                       "scale_max_err_pct", "tex_hero_err", "fail")}), flush=True)
     report(rows, a.method, out)
     return 0
 
