@@ -228,7 +228,7 @@ def write_obj(path, pc: Piece, mtl: str | None, obj_name: str | None = None, off
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 11  # 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
+    version = 12  # 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
@@ -481,8 +481,10 @@ def compare(name, fmt, pieces, textured, dump_path, rec, diag, p: ExportParams) 
     if n == 0:
         row["ok"] = False
         return row
-    V = np.concatenate([d[f"v{i}"] for i in range(n)])
-    W = np.concatenate([pc.verts for pc in pieces])
+    # only vertices that a polygon uses: dropping a degenerate sliver can leave a vertex on no polygon, which
+    # .obj keeps and .glb doesn't (B4/A2 boombox: a collapsed antenna tip, 3.1 % off in every .glb)
+    V = np.concatenate([d[f"v{i}"][np.unique(d[f"c{i}"])] if f"c{i}" in d.files else d[f"v{i}"] for i in range(n)])
+    W = np.concatenate([pc.verts[np.unique(pc.corners)] for pc in pieces])
     off = max(np.abs(V.min(0) - W.min(0)).max(), np.abs(V.max(0) - W.max(0)).max())
     row["offset_pct"] = round(100 * float(off) / diag, 4)
     if row["offset_pct"] > p.max_offset_pct:
