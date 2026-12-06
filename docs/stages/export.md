@@ -15,6 +15,9 @@ Collapsed or folded-over triangles (a pair on the same three corners, seen on th
 writing: they cover no surface, give zero normals, and importers delete them. In LOD1 and lower, a vertex
 where decimation joined the two sides of a thin wall (a knife edge, seen on a tin can) gets a second copy, so
 each side keeps a normal that faces its own way (M10; before, the can's LOD2/LOD3 failed the winding check).
+Since R1 LOD0 and its quads get the same split: where the mesh folds, the bake's normal faces away from the
+folded faces whatever the normal map says (AI-set binoculars on the quad-dominant fallback: 1 % of LOD0 failed
+the winding check).
 
 **Check.** Every `.glb` through the Khronos glTF Validator (vendored, needs Node.js): gate 0 errors. Every
 file imported back into Blender with its default importer and compared with what was written: bounding box

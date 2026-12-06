@@ -130,12 +130,16 @@ class Piece:
         The geometry and UVs don't change. Returns the vertices split."""
         if self.normals is None:
             return 0
-        tri = self.tris()
-        P = self.verts[tri]
-        fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])  # area-weighted face normals
+        # each polygon's area-weighted normal (Newell's: a quad's two halves summed), on each of its corners
+        corner_v = np.asarray(self.corners, np.int64)
+        s = np.asarray(self.sizes, np.int64)
+        starts = np.concatenate([[0], np.cumsum(s)[:-1]])
+        P = self.verts[corner_v]
+        nxt = np.arange(len(P)) + 1
+        nxt[starts + s - 1] = starts
+        fn = np.add.reduceat(np.cross(P, P[nxt]), starts, axis=0) / 2
         n = np.asarray(self.normals, np.float64)
-        corner_v = tri.ravel()
-        corner_f = np.repeat(fn, 3, axis=0)
+        corner_f = np.repeat(fn, s, axis=0)
         bad = (corner_f * n[corner_v]).sum(1) <= 0
         if not bad.any():
             return 0
@@ -260,7 +264,7 @@ def reread(path: Path, fmt: str, pieces: list, p: ExportParams) -> dict:
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 12  # 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
+    version = 13  # 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
@@ -308,8 +312,10 @@ class Export(Stage):
             warns.append(Warn("degenerate", "dropped collapsed or folded-over triangles (they cover no surface): " + ", ".join(
                 f"LOD{k}: {n}" for k, n in dropped.items() if n), "nothing to do; they cover no surface"))
         metrics["degenerate_dropped"] = int(sum(dropped.values()))
-        metrics["fold_vertices_split"] = int(sum(pc.split_folds() for k, pc in levels if k > 0))  # LOD0: bake's normals
-        quads.normals = lod0.normals  # same vertices; zero normals fixed above
+        quads.normals = lod0.normals.copy()  # same vertices; zero normals fixed above
+        # LOD0 and its quads too (R1): on a fold the bake's normal faces away from the folded faces whatever the
+        # normal map says, so those few corners get their own vertex (AI-set binoculars: 1 % of LOD0's faces)
+        metrics["fold_vertices_split"] = int(sum(pc.split_folds() for pc in [quads] + [pc for _, pc in levels]))
         hulls = [Piece(f"UCX_{b}_{i:02d}", v, np.full(len(f), 3, np.int32), np.asarray(f).ravel(), None, None, False)
                  for i, (v, f) in enumerate(load_hulls(coll.path("hulls")))] if p.collision else []
 
