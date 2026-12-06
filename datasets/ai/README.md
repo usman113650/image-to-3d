@@ -44,7 +44,22 @@ fed), so they keep the true shape. Strength was set by eye against real AI multi
 * `scripts/bulk/run.py` with `I23D_SET=ai` reports success and accuracy separately (2–4 views: `AI_multi`,
   `AI_two_views`; one image: `AI_one_image`)
 
+## Baseline (R0, v1 pipeline, 2026-12-06): `baseline/`
+
+| run | success | accurate | shape mean | tex err truth view | tex err 8 turns | same objects from clean photos |
+|-|-|-|-|-|-|-|
+| AI_multi (4 views) | 29 of 35 | 3 of 35 | 1.03 % | 0.136 | 0.141 | 0.102 / 0.112 (29 objects) |
+| AI_one_image | 30 of 35 | 3 of 35 | 1.04 % | 0.160 | 0.186 | 0.125 / 0.138 (21 objects) |
+
+Misses, 4 views: texture 22, size 8, stopped 6 (charts don't fit 3, UV flipped, UV coverage, retopo gates), shape 5.
+One image: texture 25, size 9, stopped 5 (UV coverage 4, UV overlap 1), shape 3, time 2.
+Clean photos meet the 0.10 texture bar on 19 of 29 objects, the AI-like views on 7: inconsistent views cost about
+0.035 of colour error.
+
 ## Limits (say them when reporting)
+
+* True colour is the base colour, so shiny metal (chair legs, chrome) is darker in the truth than in any image; such
+  parts add error even for perfect photos. The clean-photo column is the fair reference, not 0.
 
 * Renders, not real AI images: the faults are the ones listed, at a chosen strength. Real AI faults also include
   wrong part counts, melted text and pose changes on characters, which are not modelled.
