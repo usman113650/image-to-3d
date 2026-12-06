@@ -1,0 +1,268 @@
+[
+ {
+  "asset": "camera",
+  "ok": true,
+  "error": null,
+  "stage_s": {
+   "ingest": 0.0,
+   "prepare": 0.0,
+   "generate": 0.0,
+   "scale": 0.0,
+   "retopo": 78.22,
+   "uv": 162.51,
+   "bake": 12.22,
+   "materials": 5.96,
+   "lods": 5.77,
+   "collision": 59.31,
+   "export": 10.79
+  },
+  "prepare_min_coverage": 0.1065,
+  "generate_s": 32.6,
+  "generate_faces": 395720,
+  "scale_dims_m": [
+   0.2101,
+   0.0806,
+   0.26
+  ],
+  "scale_max_err_pct": 3.6,
+  "retopo_quads": 5673,
+  "retopo_target": 5448,
+  "retopo_quad_pct": 98.8,
+  "retopo_irregular_pct": 4.97,
+  "retopo_p99_pct": 0.574,
+  "retopo_dir": "D:\\i23d_out\\cache\\retopo\\c3e8aa4bd90fafbb4d7d8fcc",
+  "uv_res": 512,
+  "uv_coverage": 0.6963,
+  "uv_islands": 286,
+  "uv_stretch": 1.0249,
+  "uv_bad": 0,
+  "uv_px_per_m": 1655.9,
+  "uv_dir": "D:\\i23d_out\\cache\\uv\\6a7363cae231bf9251091b33",
+  "colour_err": 0.0054,
+  "bake_err": 0.94,
+  "bake_err_nomap": 2.67,
+  "bake_s": 1.6,
+  "bake_device": "OPTIX: NVIDIA GeForce GTX 1070",
+  "bake_dir": "D:\\i23d_out\\cache\\bake\\40890ce062f646bf33ccea67",
+  "lod_tris": [
+   11396,
+   5698,
+   2848,
+   1423
+  ],
+  "lod_err_ratio": 0.034,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": -45.8,
+  "coll_max_verts": 64,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_dir": "D:\\i23d_out\\cache\\export\\42719b72ad840c48eb848427",
+  "exp_warnings": [
+   "degenerate: dropped collapsed or folded-over triangles (they cover no surface): LOD0: 4, LOD1: 4, LOD2: 4, LOD3: 4",
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD1: 2 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD2: 6 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD3: 11 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": [
+   "open_mesh: LOD0 isn't closed, so excess_pct is measured against its convex hull"
+  ],
+  "total_s": 337.0,
+  "probe_max_late_ms": 17,
+  "probe_late_500": 0,
+  "probe_min_free_gb": 8.7,
+  "size_true_m": [
+   0.2139,
+   0.0778,
+   0.2628
+  ],
+  "chamfer_pct": 1.159,
+  "fscore_1": 0.5833,
+  "fail": []
+ },
+ {
+  "asset": "alarm_clock",
+  "ok": true,
+  "error": null,
+  "stage_s": {
+   "ingest": 0.0,
+   "prepare": 0.0,
+   "generate": 0.0,
+   "scale": 0.0,
+   "retopo": 91.85,
+   "uv": 80.54,
+   "bake": 19.22,
+   "materials": 8.17,
+   "lods": 6.07,
+   "collision": 318.66,
+   "export": 11.59
+  },
+  "prepare_min_coverage": 0.2763,
+  "generate_s": 34.4,
+  "generate_faces": 993161,
+  "scale_dims_m": [
+   0.1301,
+   0.17,
+   0.0753
+  ],
+  "scale_max_err_pct": 12.9,
+  "retopo_quads": 7317,
+  "retopo_target": 8432,
+  "retopo_quad_pct": 99.4,
+  "retopo_irregular_pct": 2.44,
+  "retopo_p99_pct": 0.424,
+  "retopo_dir": "D:\\i23d_out\\cache\\retopo\\cd197bf06ef8572c545858a7",
+  "uv_res": 512,
+  "uv_coverage": 0.7612,
+  "uv_islands": 227,
+  "uv_stretch": 1.0146,
+  "uv_bad": 0,
+  "uv_px_per_m": 1338.0,
+  "uv_dir": "D:\\i23d_out\\cache\\uv\\dceb16132c732a70e5c930c4",
+  "colour_err": 0.0045,
+  "bake_err": 0.92,
+  "bake_err_nomap": 1.52,
+  "bake_s": 2.2,
+  "bake_device": "OPTIX: NVIDIA GeForce GTX 1070",
+  "bake_dir": "D:\\i23d_out\\cache\\bake\\15ae365db87243802f86143a",
+  "lod_tris": [
+   14668,
+   7334,
+   3666,
+   1832
+  ],
+  "lod_err_ratio": 0.031,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": 27.6,
+  "coll_max_verts": 62,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_dir": "D:\\i23d_out\\cache\\export\\31d5f86cb50fdb4d6c25cbc6",
+  "exp_warnings": [
+   "degenerate: dropped collapsed or folded-over triangles (they cover no surface): LOD0: 2, LOD1: 2, LOD2: 2, LOD3: 2",
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD3: 5 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": [
+   "open_mesh: LOD0 isn't closed, so excess_pct is measured against its convex hull"
+  ],
+  "total_s": 536.2,
+  "probe_max_late_ms": 28,
+  "probe_late_500": 0,
+  "probe_min_free_gb": 9.7,
+  "size_true_m": [
+   0.1317,
+   0.1742,
+   0.0667
+  ],
+  "chamfer_pct": 1.658,
+  "fscore_1": 0.3926,
+  "fail": [
+   "shape 1.66 % > 1.5"
+  ]
+ },
+ {
+  "asset": "boombox",
+  "ok": true,
+  "error": null,
+  "stage_s": {
+   "ingest": 0.0,
+   "prepare": 0.0,
+   "generate": 0.0,
+   "scale": 0.0,
+   "retopo": 19.66,
+   "uv": 35.94,
+   "bake": 14.09,
+   "materials": 33.01,
+   "lods": 5.22,
+   "collision": 54.29,
+   "export": 11.38
+  },
+  "prepare_min_coverage": 0.1972,
+  "generate_s": 32.5,
+  "generate_faces": 459832,
+  "scale_dims_m": [
+   0.72,
+   0.3475,
+   0.4102
+  ],
+  "scale_max_err_pct": 119.9,
+  "retopo_quads": 2968,
+  "retopo_target": 3129,
+  "retopo_quad_pct": 99.53,
+  "retopo_irregular_pct": 2.09,
+  "retopo_p99_pct": 0.529,
+  "retopo_dir": "D:\\i23d_out\\cache\\retopo\\b7158e950dcfd6694e18e99b",
+  "uv_res": 1024,
+  "uv_coverage": 0.707,
+  "uv_islands": 87,
+  "uv_stretch": 1.0062,
+  "uv_bad": 0,
+  "uv_px_per_m": 1006.9,
+  "uv_dir": "D:\\i23d_out\\cache\\uv\\89bc11693913382763dfa22c",
+  "colour_err": 0.0039,
+  "bake_err": 0.81,
+  "bake_err_nomap": 1.85,
+  "bake_s": 2.9,
+  "bake_device": "OPTIX: NVIDIA GeForce GTX 1070",
+  "bake_dir": "D:\\i23d_out\\cache\\bake\\0068ad24106fc0c47723be9f",
+  "lod_tris": [
+   5940,
+   2970,
+   1484,
+   742
+  ],
+  "lod_err_ratio": 0.026,
+  "coll_hulls": 8,
+  "coll_covered": 100.0,
+  "coll_excess": -16.5,
+  "coll_max_verts": 64,
+  "exp_val_err": 0,
+  "exp_val_warn": 0,
+  "exp_reimport_ok": 1,
+  "exp_files": 15,
+  "exp_offset": 0.0,
+  "exp_ndot": 1.0,
+  "exp_dir": "D:\\i23d_out\\cache\\export\\1544e07b287070169aa8e939",
+  "exp_warnings": [
+   "degenerate: dropped collapsed or folded-over triangles (they cover no surface): LOD0: 6, LOD1: 6, LOD2: 6, LOD3: 6",
+   "obj_colorspace: Blender's OBJ importer reads the Metallic, Normal, Roughness maps as colour, so they look wrong until set to Non-Color (an .mtl can't say it)"
+  ],
+  "lod_warnings": [
+   "lod_uv_flipped: LOD1: 1 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD2: 1 triangles are mirrored in UV, so the texture shows mirrored there",
+   "lod_uv_flipped: LOD3: 2 triangles are mirrored in UV, so the texture shows mirrored there"
+  ],
+  "coll_warnings": [
+   "open_mesh: LOD0 isn't closed, so excess_pct is measured against its convex hull"
+  ],
+  "total_s": 173.6,
+  "probe_max_late_ms": 15,
+  "probe_late_500": 0,
+  "probe_min_free_gb": 10.0,
+  "size_true_m": [
+   0.7238,
+   0.4701,
+   0.1865
+  ],
+  "chamfer_pct": 0.924,
+  "fscore_1": 0.6192,
+  "fail": [
+   "size 120 % (+22.4 cm) on a 19 cm side"
+  ]
+ }
+]
