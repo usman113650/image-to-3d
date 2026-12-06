@@ -36,6 +36,9 @@ two fixes below.
 * The window opens larger than the screen on 1920x1080 at 150 % scaling (1280x720 logical; it came up about
   1946x1106 physical): the top bar and the Generate button are off screen until you maximize it. Suggest sizing the
   window to the work area, or opening maximized below a size.
+  **Fixed in 7e9a9fd, checked:** `i23d app --window` from the dev checkout now opens maximised on this
+  1280x720 work area, title bar visible; Images' "Next" button is on screen, Size & target's Generate is
+  reached by scrolling the page (07, 08). Closing it freed port 8723 and the process exited.
 * Settings > Apps did not draw its content for my screen control (it stayed on the blue splash), so I ran the
   uninstaller that Settings runs (the `UninstallString` in the HKCU Uninstall key, `unins000.exe`, silent).
   The entry was listed as "Image to 3D version 0.1.0". Unverified: clicking Uninstall in Settings itself.
@@ -67,6 +70,7 @@ Everything is in place.
 * `03_run_after_fix.jpg`: the same project running after fix 1
 * `05_review_installed.jpg`: Review of the barrel (6,765 quads, shape fit 0.2 %, UV fill 61 %)
 * `06_export_saved.jpg`: Export, 22 files saved to `D:\i23d_exports\Barrel installer test`
+* `07_window_fits_images.jpg`, `08_window_fits_generate.jpg`: dev window after 7e9a9fd, opened maximised
 
 The installed app shares `D:\i23d_out` with the dev checkout. The test left three projects there
 (`object-9abe65` "Barrel installer test", `installer-test-barrel-1-photo-00f19c`, `installer-test-barrel-b1e8c0`)
