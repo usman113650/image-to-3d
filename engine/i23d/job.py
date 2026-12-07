@@ -31,6 +31,7 @@ class Job(BaseModel):
     use_cache: bool = True
     stop_after: str | None = None  # run up to and including this stage
     name: str | None = None
+    strict: bool = False  # stop on a failed gate and use no fallbacks (the v1 behaviour; tests)
 
     def run_name(self) -> str:
         return self.name or (self.images[0].stem if self.images else "job")

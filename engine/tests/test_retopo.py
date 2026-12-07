@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -85,7 +86,11 @@ def test_target_override_and_missing_tool(views, home, monkeypatch):
                     params={**base, "retopo": {"target_quads": 600}}))
     assert st["retopo"]["metrics"]["target_quads"] == 600
     monkeypatch.setenv("I23D_AUTOREMESHER", str(home / "nope.exe"))
-    last, _ = run(Job(images=views, size="1.1 m", stop_after="retopo", params=base))
+    last, st = run(Job(images=views, size="1.1 m", stop_after="retopo", params=base))
+    assert last["type"] == "job_done" and st["retopo"]["metrics"]["method"] == "quad-dominant"
+    assert "fallback_quad_dominant" in [w["code"] for w in st["retopo"]["warnings"]]
+    last, _ = run(Job(images=views, size="1.1 m", stop_after="retopo", strict=True,
+                      params={**base, "retopo": {"method": "autoremesher"}}))
     assert last["type"] == "job_failed" and last["stage"] == "retopo" and "autoremesher" in last["fix"].lower()
 
 
@@ -117,5 +122,10 @@ def test_failed_gate_reports_its_reason(views, home):
             return StageResult(metrics={"score": 0.5})
 
     last = Pipeline([default_stages()[0], Strict()]).run(Job(images=views))
+    assert last["type"] == "job_done"  # R1: a missed check is a quality flag, not a stop
+    assert last["quality"] == [{"stage": "strict", "kind": "gate", "rung": None, "fix": "", "retry": None,
+                                "message": "strict: strict.score = 0.5, needs >= 1.0"}]
+    assert "strict.score = 0.5" in (Path(last["out"]) / "quality.md").read_text(encoding="utf-8")
+    last = Pipeline([default_stages()[0], Strict()]).run(Job(images=views, strict=True))
     assert last["type"] == "job_failed" and last["stage"] == "strict"
     assert "strict.score = 0.5, needs >= 1.0" in last["error"]

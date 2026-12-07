@@ -8,6 +8,9 @@ Check: the high-poly, the low-poly, and the low-poly with the normal map are ren
 under the same light. `shading_err` is the mean grey-level difference between the low-poly-with-map and the
 high-poly renders (% of full white), `shading_err_nomap` the same without the map; the map must close part
 of that gap.
+
+Fallback rungs (R1): Cycles on the CPU; then method "flat", no Blender: a flat normal map and a white AO map
+(the asset keeps its shape and colour but loses the high-poly's fine detail), and no render check.
 """
 from __future__ import annotations
 
@@ -18,7 +21,7 @@ import trimesh
 
 from .. import blender as BL
 from .. import uvq
-from ..stage import Params, Stage, StageError, StageResult, Warn
+from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 
 VIEWS = [[35, 20], [215, 20], [125, 60]]
 
@@ -30,6 +33,7 @@ class BakeParams(Params):
     extrusion_k: float = 2.0  # rays start this many times the 99th-percentile low/high distance outside
     device: Literal["auto", "cpu"] = "auto"
     view_res: int = 384
+    method: Literal["cycles", "flat"] = "cycles"  # flat: no bake (the no-Blender fallback)
 
 
 # A pixel counts in the shading comparison only where both renders see the same surface: depths within this
@@ -73,9 +77,10 @@ class Bake(Stage):
     # The map must not make the shading worse (on a low-poly that already matches, it can't make it better),
     # and what is left of the difference must be small.
     gates = {"map_ok": ("==", 1), "shading_err": ("<=", 3.0)}
+    rungs = (Rung("bake on the CPU", {"device": "cpu"}), Rung("flat maps, no Blender", {"method": "flat"}))
 
     def run(self, ctx, p: BakeParams) -> StageResult:
-        if BL.find_blender() is None:
+        if p.method == "cycles" and BL.find_blender() is None:
             raise StageError("Blender isn't installed", "install Blender 4.5 LTS, or set I23D_BLENDER to its exe")
         rt, uvs = ctx.input("retopo"), ctx.input("uv")
         V, F, uv = BL.load_mesh(uvs.path("uvmesh"))
@@ -83,6 +88,8 @@ class Bake(Stage):
         np.savez(ctx.dir / "low.npz", verts=V, sizes=np.full(len(tv), 3, np.int32),
                  corners=tv.ravel().astype(np.int32), uv=uv[tc.ravel()])
         np.save(ctx.dir / "tri_uv_corners.npy", tc)
+        if p.method == "flat":
+            return _flat(ctx, p, V, tv, int(uvs.data["res"]))
         hp = trimesh.load(str(rt.path("highpoly")), force="mesh", process=False)
         np.savez(ctx.dir / "high.npz", verts=np.asarray(hp.vertices, np.float32),
                  sizes=np.full(len(hp.faces), 3, np.int32), corners=np.asarray(hp.faces, np.int32).ravel())
@@ -130,6 +137,34 @@ class Bake(Stage):
         files["low_tris"] = "low.npz"
         return StageResult(files=files, data={"extrusion_m": extrusion, "blender": r}, metrics=metrics,
                            warnings=warns, preview="bake_preview.png")
+
+
+def _flat(ctx, p: BakeParams, V, tv, res: int) -> StageResult:
+    """No bake: a flat normal map (every texel the surface normal) and a white AO map, the vertex normals the
+    export carries computed here (area-weighted), and no render check."""
+    from PIL import Image
+
+    fn = np.cross(V[tv[:, 1]] - V[tv[:, 0]], V[tv[:, 2]] - V[tv[:, 0]])
+    N = np.zeros_like(V, dtype=np.float64)
+    for k in range(3):
+        np.add.at(N, tv[:, k], fn)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+    N[np.linalg.norm(N, axis=1) < 0.5] = (0, 1, 0)  # an unused or collapsed vertex: any unit normal
+    np.save(ctx.dir / "low_normals.npy", N.astype(np.float32))
+    files = {}
+    for m in p.maps:
+        colour = (128, 128, 255) if m == "normal" else (255, 255, 255)
+        Image.new("RGB", (res, res), colour).save(ctx.dir / f"{m}.png", optimize=True)
+        files[m] = f"{m}.png"
+    files["low_tris"] = "low.npz"
+    sheet = Image.new("RGB", (640, 320), "white")
+    for j, m in enumerate(p.maps):
+        sheet.paste(Image.open(ctx.dir / f"{m}.png").convert("RGB").resize((320, 320)), (320 * j, 0))
+    sheet.save(ctx.dir / "bake_preview.png")
+    warn = Warn("fallback_flat_maps", "nothing was baked: the normal map is flat and the AO white, so the high-poly's "
+                "fine detail is missing", "retry the bake once Blender works")
+    return StageResult(files=files, data={"method": "flat"}, metrics={"res": res, "method": "flat"},
+                       warnings=[warn], preview="bake_preview.png")
 
 
 def _preview(d, n_views):

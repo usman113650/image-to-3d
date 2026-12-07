@@ -17,6 +17,10 @@ file is imported back into Blender with its default importer (blender/check.py) 
 written: size and position (largest corner difference, % of the diagonal), polygon count, normals (corner
 normals against the written ones), UVs (total UV area), and that each material input has its texture.
 `reimport_ok` is 1 when every file passes. Renders of the re-imported files make the review sheet.
+
+Fallback rung (R1): blender=false writes .glb and .obj without Blender: no .fbx, no stored tangents (engines
+compute MikkTSpace ones, which is what the bake used), and the check reads each file back with trimesh
+(triangle count and bounding box) instead of Blender; the validator runs only if Node.js is there.
 """
 from __future__ import annotations
 
@@ -31,7 +35,7 @@ from scipy.spatial import cKDTree
 from .. import blender as BL
 from .. import gltf as G
 from .. import gltfcheck
-from ..stage import Params, Stage, StageError, StageResult, Warn
+from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 from .collision import load_hulls
 
 FORMATS = ("glb", "fbx", "obj")
@@ -46,6 +50,7 @@ class ExportParams(Params):
     check: bool = True  # validate the .glb files and re-import every file in Blender
     render: bool = True  # render the re-imported files for the review sheet
     lod_texture_halving: bool = True  # LOD2+ in .glb/.fbx embed textures at 1/2, 1/4, ... size (min 256 px)
+    blender: bool = True  # False: the no-Blender fallback (no .fbx, no stored tangents, trimesh re-read)
     # checks
     max_offset_pct: float = 0.1  # size/position: largest bounding-box corner difference, % of the diagonal
     min_normal_dot: float = 0.98  # 1st percentile of corner normal . written normal
@@ -125,12 +130,16 @@ class Piece:
         The geometry and UVs don't change. Returns the vertices split."""
         if self.normals is None:
             return 0
-        tri = self.tris()
-        P = self.verts[tri]
-        fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])  # area-weighted face normals
+        # each polygon's area-weighted normal (Newell's: a quad's two halves summed), on each of its corners
+        corner_v = np.asarray(self.corners, np.int64)
+        s = np.asarray(self.sizes, np.int64)
+        starts = np.concatenate([[0], np.cumsum(s)[:-1]])
+        P = self.verts[corner_v]
+        nxt = np.arange(len(P)) + 1
+        nxt[starts + s - 1] = starts
+        fn = np.add.reduceat(np.cross(P, P[nxt]), starts, axis=0) / 2
         n = np.asarray(self.normals, np.float64)
-        corner_v = tri.ravel()
-        corner_f = np.repeat(fn, 3, axis=0)
+        corner_f = np.repeat(fn, s, axis=0)
         bad = (corner_f * n[corner_v]).sum(1) <= 0
         if not bad.any():
             return 0
@@ -223,15 +232,43 @@ def write_obj(path, pc: Piece, mtl: str | None, obj_name: str | None = None, off
             f.close()
 
 
+def reread(path: Path, fmt: str, pieces: list, p: ExportParams) -> dict:
+    """The no-Blender check: read the file back with trimesh; triangles and bounding box as written."""
+    import trimesh
+
+    want_tris = int(sum((np.asarray(pc.sizes) - 2).sum() for pc in pieces))  # a quad reads back as 2 triangles
+    lo = np.min([pc.verts.min(0) for pc in pieces], 0)
+    hi = np.max([pc.verts.max(0) for pc in pieces], 0)
+    row = {"file": path.name, "format": fmt, "problems": []}
+    try:
+        sc = trimesh.load(str(path), force="scene", process=False)
+        geoms = list(sc.geometry.values())
+        tris = int(sum(len(g.faces) for g in geoms))
+        b = sc.bounds
+    except Exception as e:  # noqa: BLE001  any read failure is the finding
+        row.update(ok=False, offset_pct=None, problems=[f"can't be read: {type(e).__name__}: {e}"])
+        return row
+    diag = float(np.linalg.norm(hi - lo)) or 1.0
+    off = 100 * float(np.abs(np.stack([b[0] - lo, b[1] - hi])).max()) / diag
+    row.update(tris=tris, want_tris=want_tris, offset_pct=round(off, 4))
+    if tris != want_tris:
+        row["problems"].append(f"{tris} triangles, wrote {want_tris}")
+    if off > p.max_offset_pct:
+        row["problems"].append(f"bounding box off by {off:.3f} % of the diagonal")
+    row["ok"] = not row["problems"]
+    return row
+
+
 # ---------------------------------------------------------------- the stage
 
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 12  # 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
+    version = 13  # 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
+    rungs = (Rung(".glb and .obj without Blender", {"blender": False, "render": False}),)
 
     def job_inputs(self, job):
         return {"formats": sorted(set(job.formats))}
@@ -241,15 +278,21 @@ class Export(Stage):
         for f in fmts:
             if f not in FORMATS:
                 raise StageError(f"unknown format {f!r}", "use glb, fbx or obj")
-        if BL.find_blender() is None:
+        if p.blender and BL.find_blender() is None:
             raise StageError("Blender isn't installed (it writes .fbx and the tangents, and re-imports the files)",
                              "install Blender 4.5 LTS, or set I23D_BLENDER to its exe")
+        warns = []
+        if not p.blender:
+            fmts = [f for f in fmts if f != "fbx"] or ["glb"]
+            warns.append(Warn("fallback_no_blender_export", "written without Blender: " + ", ".join(fmts) +
+                              " only (no .fbx), tangents left to the engine, files re-read with trimesh",
+                              "retry the export once Blender works for .fbx and the full check"))
         uvs, bake, mats = ctx.input("uv"), ctx.input("bake"), ctx.input("materials")
         lods, coll = ctx.input("lods"), ctx.input("collision")
         b = p.basename
         work = ctx.dir / "work"
         work.mkdir()
-        files, metrics, warns = {}, {}, []
+        files, metrics = {}, {}
 
         # ---- textures
         tex = self._textures(ctx, bake, mats, b)
@@ -269,8 +312,10 @@ class Export(Stage):
             warns.append(Warn("degenerate", "dropped collapsed or folded-over triangles (they cover no surface): " + ", ".join(
                 f"LOD{k}: {n}" for k, n in dropped.items() if n), "nothing to do; they cover no surface"))
         metrics["degenerate_dropped"] = int(sum(dropped.values()))
-        metrics["fold_vertices_split"] = int(sum(pc.split_folds() for k, pc in levels if k > 0))  # LOD0: bake's normals
-        quads.normals = lod0.normals  # same vertices; zero normals fixed above
+        quads.normals = lod0.normals.copy()  # same vertices; zero normals fixed above
+        # LOD0 and its quads too (R1): on a fold the bake's normal faces away from the folded faces whatever the
+        # normal map says, so those few corners get their own vertex (AI-set binoculars: 1 % of LOD0's faces)
+        metrics["fold_vertices_split"] = int(sum(pc.split_folds() for pc in [quads] + [pc for _, pc in levels]))
         hulls = [Piece(f"UCX_{b}_{i:02d}", v, np.full(len(f), 3, np.int32), np.asarray(f).ravel(), None, None, False)
                  for i, (v, f) in enumerate(load_hulls(coll.path("hulls")))] if p.collision else []
 
@@ -283,7 +328,7 @@ class Export(Stage):
         written = []  # (file, format, [pieces as written], textured)
         ctx.progress(0.05, "writing files")
         if "glb" in fmts:
-            tangents = self._tangents(levels, work)
+            tangents = self._tangents(levels, work) if p.blender else {k: None for k, _ in levels}
             for k, pc in levels:
                 name = fname(k, "glb")
                 t = tex_for(k)
@@ -366,7 +411,10 @@ class Export(Stage):
             try:
                 rep = gltfcheck.validate(glbs, work / "validator.json")
             except RuntimeError as e:
-                raise StageError(str(e), "install Node.js, or set export.check=false") from None
+                if p.blender:
+                    raise StageError(str(e), "install Node.js, or set export.check=false") from None
+                rep, verrs = {}, None
+                warns.append(Warn("not_validated", f"the .glb files weren't validated ({e})", "install Node.js"))
             shutil.copy2(work / "validator.json", ctx.dir / "validator.json")
             for path, r in rep.items():
                 verrs += r["errors"]
@@ -376,6 +424,16 @@ class Export(Stage):
                     warns.append(Warn("gltf_issues", f"{path.rsplit('/', 1)[-1]}: {r['errors']} errors, "
                                       f"{r['warnings']} warnings ({first})", "see validator.json"))
         metrics.update({"validator_errors": verrs, "validator_warnings": vwarn})
+        if not p.blender:
+            rows = [reread(ctx.dir / n, fmt, pieces, p) for n, fmt, pieces, _ in written]
+            for rw in rows:
+                if not rw["ok"]:
+                    warns.append(Warn("reimport", f"{rw['file']} doesn't come back as written: "
+                                      f"{'; '.join(rw['problems'])}", "this is a bug in the export"))
+            (ctx.dir / "reimport.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
+            metrics.update({"reimport_ok": int(all(rw["ok"] for rw in rows)), "checked": len(rows),
+                            "offset_pct_max": max((rw["offset_pct"] for rw in rows if rw["offset_pct"] is not None), default=None)})
+            return StageResult(files=files, data={"reimport": rows}, metrics=metrics, warnings=warns)
 
         # ---- re-import in Blender
         ctx.progress(0.55, "importing every file back into Blender")

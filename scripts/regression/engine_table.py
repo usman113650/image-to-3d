@@ -66,7 +66,9 @@ def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
             dirs[ev["stage"]] = ev["dir"]
             warns[ev["stage"]] = [w["code"] + ": " + w["message"] for w in ev["warnings"]]
         last = ev
-    row = {"asset": asset, "ok": last.get("type") == "job_done", "error": last.get("error"), "stage_s": secs}
+    row = {"asset": asset, "ok": last.get("type") == "job_done", "error": last.get("error"), "stage_s": secs,
+           "quality": [f"{q['kind']} {q['stage']}: {q['message']}" for q in last.get("quality", [])],
+           "fallbacks": sorted({q["stage"] for q in last.get("quality", []) if q["kind"] == "fallback"})}
     if "prepare" in stages:
         row["prepare_min_coverage"] = stages["prepare"]["min_coverage"]
     if "generate" in stages:
@@ -80,7 +82,7 @@ def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
         row["scale_max_err_pct"] = round(max(abs(g - t) / t for g, t in zip(got, want)) * 100, 1)
     if "retopo" in stages:
         r = stages["retopo"]
-        row.update({"retopo_quads": r["faces"], "retopo_target": r["target_quads"],
+        row.update({"retopo_quads": r["faces"], "retopo_target": r.get("target_quads"), "retopo_method": r.get("method"),
                     "retopo_quad_pct": r["quad_pct"], "retopo_irregular_pct": r["irregular_pct"],
                     "retopo_p99_pct": r["dist_p99_pct"], "retopo_dir": dirs["retopo"]})
     if "uv" in stages:
@@ -92,7 +94,7 @@ def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
         row["colour_err"] = stages["materials"].get("colour_err")
     if "bake" in stages:
         b = stages["bake"]
-        row.update({"bake_err": b["shading_err"], "bake_err_nomap": b["shading_err_nomap"],
+        row.update({"bake_err": b.get("shading_err"), "bake_err_nomap": b.get("shading_err_nomap"),
                     "bake_s": round(sum(v for k, v in b.items() if k.startswith("bake_")), 1),
                     "bake_device": b.get("device"), "bake_dir": dirs["bake"]})
     if "lods" in stages:
@@ -105,8 +107,8 @@ def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
                     "coll_max_verts": c["max_hull_verts"]})
     if "export" in stages:
         x = stages["export"]
-        row.update({"exp_val_err": x["validator_errors"], "exp_val_warn": x.get("validator_warnings"),
-                    "exp_reimport_ok": x["reimport_ok"], "exp_files": x.get("checked"),
+        row.update({"exp_val_err": x.get("validator_errors"), "exp_val_warn": x.get("validator_warnings"),
+                    "exp_reimport_ok": x.get("reimport_ok"), "exp_files": x.get("checked"),
                     "exp_offset": x.get("offset_pct_max"), "exp_ndot": x.get("normal_dot_p1_min"),
                     "exp_dir": dirs["export"], "exp_warnings": warns["export"],
                     "lod_warnings": warns.get("lods"), "coll_warnings": warns.get("collision")})

@@ -181,7 +181,9 @@ export default function App() {
             onBack={() => go("size")} onError={setError} />
         )}
         {step === "review" && project && result && (
-          <ReviewStep project={project} result={result} onNext={() => go("export")} />
+          <ReviewStep project={project} result={result} onNext={() => go("export")} onError={setError}
+            onSettings={() => go("size")}
+            onRerun={(p) => { afterRun.current = "review"; setProject(p); go("generate", p); }} />
         )}
         {step === "export" && project && result && info && (
           <ExportStep info={info} project={project} result={result} notify={notify}

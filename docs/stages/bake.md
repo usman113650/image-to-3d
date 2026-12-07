@@ -21,3 +21,5 @@ error (lantern 5.07 → 2.52 %). 1–4 s of bake per object.
 
 **Limits.** AO is dark on inner walls the generator closes off (watering can, bucket); that is the geometry,
 not the bake. The render check uses grey clay, so it says nothing about colour yet.
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: Cycles on the CPU, then flat maps without Blender (flat normal map, white AO, no render check). A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

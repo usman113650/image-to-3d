@@ -9,7 +9,7 @@
 Success (PLAN2 requirement 6): the run ends with an exported asset whose files all re-import cleanly.
 Accuracy: success, and the object passes the quality bar below. One worker for the whole set, the way the app
 keeps one open. An object passes the bar when:
-  * the job finishes, which means every stage gate held (retopo, UV, bake, materials, LODs, collision, export);
+  * the job finishes and every stage gate held (R1: a missed gate is a quality flag, the job still exports) (retopo, UV, bake, materials, LODs, collision, export);
   * shape: the final quads are within CHAMFER_MAX % of the true object's diagonal (Chamfer after pose and scale
     alignment, scripts/bakeoff/score.py, the same measure M2 used to pick the generator);
   * size: each real dimension is within SIZE_MAX % of the truth, or within THIN_MAX % of the longest side (a thin
@@ -126,6 +126,10 @@ def judge(row: dict) -> list[str]:
     why = []
     if not row.get("ok"):
         why.append(f"stopped: {row.get('error')}")
+    # R1: a missed gate no longer stops the job; it is a quality flag, and still fails accuracy
+    gates = [q.split(": ", 1)[0].split(" ", 1)[1] for q in row.get("quality", []) if q.startswith("gate ")]
+    if gates:
+        why.append(f"check missed: {', '.join(gates)}")
     c = row.get("chamfer_pct")
     if c is None and row.get("ok"):
         why.append("shape not scored")
@@ -161,13 +165,14 @@ def table(rows: list[dict], method: str) -> str:
            f"{SIZE_MAX:.0f} % (or {THIN_MAX:.0f} % of the longest side), <= {TIME_MAX:.0f} s"
            + (f", texture error at the truth view <= {TEX_MAX} (provisional)." if tex else "."), "",
            "| object | success | accurate | shape % | F@1% | size err % | total s | generate s | quads | UV fill | "
-           "bake err % | colour err | tex err truth | tex err turns | tex SSIM | worst timer lag ms | min free GB | why |",
-           "|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|"]
+           "fallbacks | bake err % | colour err | tex err truth | tex err turns | tex SSIM | worst timer lag ms | min free GB | why |",
+           "|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|"]
     for r in rows:
         out.append(f"| {r['asset']} | {'yes' if r['success'] else '**no**'} | {'yes' if not r['fail'] else '**no**'} | "
                    f"{r.get('chamfer_pct', '')} | "
                    f"{r.get('fscore_1', '')} | {r.get('scale_max_err_pct', '')} | {r.get('total_s', '')} | "
                    f"{r.get('generate_s', '')} | {r.get('retopo_quads', '')} | {r.get('uv_coverage', '')} | "
+                   f"{', '.join(r.get('fallbacks', [])) or '-'} | "
                    f"{r.get('bake_err', '')} | {r.get('colour_err', '')} | {r.get('tex_hero_err', '')} | "
                    f"{r.get('tex_turns_err', '')} | {r.get('tex_turns_ssim', '')} | {r.get('probe_max_late_ms', '')} | "
                    f"{r.get('probe_min_free_gb', '')} | {'; '.join(r['fail'])} |")

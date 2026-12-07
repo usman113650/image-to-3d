@@ -26,7 +26,7 @@ from PIL import Image
 from .. import texture as TX
 from ..project import fit_cameras, scaled
 from ..quality import read_obj
-from ..stage import Params, Stage, StageResult, Warn
+from ..stage import Params, Rung, Stage, StageResult, Warn
 
 
 # typical values for common surfaces (roughness, metal), for objects that are mostly one material
@@ -51,6 +51,7 @@ class MaterialsParams(Params):
     roughness: float = 0.5
     metallic: float = 0.0
     min_iou: float = 0.8  # a photo whose camera fits worse than this is left out
+    method: Literal["project", "flat"] = "project"  # flat: one colour, the cut-out's average (the fallback)
 
 
 class Materials(Stage):
@@ -60,6 +61,7 @@ class Materials(Stage):
     Params = MaterialsParams
     needs = ("prepare", "retopo", "bake")
     gates = {"colour_err": ("<=", 0.05)}
+    rungs = (Rung("one flat colour", {"method": "flat"}),)
 
     def run(self, ctx, p: MaterialsParams) -> StageResult:
         prep, rt, bake = ctx.input("prepare"), ctx.input("retopo"), ctx.input("bake")
@@ -71,6 +73,8 @@ class Materials(Stage):
             else None
         res = int(bake.result.metrics["res"])
         QV, QF = read_obj(rt.path("mesh"))
+        if p.method == "flat":
+            return _flat(ctx, p, prep, ao_img, res)
 
         ctx.progress(0.05, "fitting a camera to each photo")
         views = prep.data["views"]
@@ -152,6 +156,35 @@ class Materials(Stage):
                                   "seen": "seen.png", "cameras": "cameras.json"},
                            data={"roughness": rough, "metallic": metal, "sh": coef.tolist()},
                            metrics=metrics, warnings=warns, preview="materials_preview.png")
+
+
+def _flat(ctx, p: MaterialsParams, prep, ao_img, res: int) -> StageResult:
+    """The fallback: the whole texture one colour, the average of the front cut-out's pixels (median per
+    channel, so a highlight or a shadow doesn't tint it)."""
+    views = prep.data["views"]
+    v = "front" if "front" in views else views[0]
+    rgba = np.asarray(Image.open(prep.path(v)).convert("RGBA"), np.float32) / 255
+    inside = rgba[..., 3] > 0.5
+    colour = np.median(rgba[..., :3][inside], 0) if inside.any() else np.full(3, 0.5, np.float32)
+    base = np.broadcast_to(colour, (res, res, 3)).astype(np.float32)
+    _save_rgb(ctx.dir / "basecolor.png", base)
+    _save_rgb(ctx.dir / "lit.png", base)
+    _save_rgb(ctx.dir / "seen.png", np.zeros((res, res, 3), np.float32))
+    orm = np.zeros((res, res, 3), np.float32)
+    orm[..., 0] = ao_img if ao_img is not None else 1.0
+    rough, metal = PRESETS[p.preset] if p.preset else (p.roughness, p.metallic)
+    orm[..., 1], orm[..., 2] = rough, metal
+    _save_rgb(ctx.dir / "orm.png", orm)
+    (ctx.dir / "cameras.json").write_text("{}")
+    Image.fromarray((base[:256, :256] * 255).astype(np.uint8)).save(ctx.dir / "materials_preview.png")
+    warn = Warn("fallback_flat_colour", f"the photos weren't projected: the texture is one colour, the {v} "
+                "photo's average", "retry the materials; check the photos' view names")
+    hexc = "#" + "".join(f"{int(round(c * 255)):02x}" for c in colour)
+    return StageResult(files={"basecolor": "basecolor.png", "orm": "orm.png", "lit": "lit.png", "seen": "seen.png",
+                              "cameras": "cameras.json"},
+                       data={"roughness": rough, "metallic": metal, "sh": [], "colour": hexc},
+                       metrics={"res": res, "method": "flat", "seen_pct": 0.0}, warnings=[warn],
+                       preview="materials_preview.png")
 
 
 def _texel_xy(atlas):

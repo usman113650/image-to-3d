@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, Project, Result } from "../api";
+import { api, Project, QualityFlag, Result } from "../api";
 import { Icon } from "../icons";
 import { Mode, ViewerCore } from "../viewer3d";
 
@@ -22,7 +22,14 @@ const STAGE_NAMES: Record<string, string> = {
 type M = Record<string, number | string | boolean | null>;
 const num = (v: unknown, d = 0) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : "–");
 
-export default function ReviewStep({ project, result, onNext }: { project: Project; result: Result; onNext: () => void }) {
+export default function ReviewStep({ project, result, onNext, onSettings, onRerun, onError }: {
+  project: Project;
+  result: Result;
+  onNext: () => void;
+  onSettings: () => void;
+  onRerun: (p: Project) => void;
+  onError: (e: string) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const core = useRef<ViewerCore | null>(null);
   const [mode, setMode] = useState<Mode>("textured");
@@ -34,6 +41,8 @@ export default function ReviewStep({ project, result, onNext }: { project: Proje
   const [zoom, setZoom] = useState<[string, string] | null>(null);
   const [cell, setCell] = useState(0.1);
   const [allNotes, setAllNotes] = useState(false);
+  const [accepted, setAccepted] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
 
   const urls = [result.model, ...result.lods].filter(Boolean) as string[];
 
@@ -79,7 +88,27 @@ export default function ReviewStep({ project, result, onNext }: { project: Proje
   const m = (s: string): M => (st[s]?.metrics ?? {}) as M;
   const sc = m("scale"), rt = m("retopo"), uv = m("uv"), bk = m("bake"), ex = m("export"), mt = m("materials");
   const lodTris = [ex.lod0_tris, m("lods").lod1_tris, m("lods").lod2_tris, m("lods").lod3_tris];
-  const warnings = Object.entries(st).flatMap(([sid, s]) => s.warnings.map((w) => ({ ...w, sid })));
+  const flags = (result.quality ?? []).map((f, i) => ({ ...f, i })).filter((f) => !accepted.has(f.i));
+  // a fallback's own warning is already a quality flag; don't list it twice
+  const warnings = Object.entries(st).flatMap(([sid, s]) => s.warnings.filter((w) => !w.code.startsWith("fallback_")).map((w) => ({ ...w, sid })));
+
+  // "Retry with ...": the stage's next rung becomes this project's setting for it, and the job runs again
+  // (earlier steps come from the cache).
+  const retry = async (f: QualityFlag) => {
+    if (!f.retry) return;
+    setBusy(true);
+    try {
+      const s = project.settings;
+      const params = { ...s.params, [f.stage]: { ...(s.params[f.stage] ?? {}), ...f.retry.params } };
+      const p = await api.patch(project.id, { settings: { ...s, params } });
+      await api.run(p.id);
+      onRerun(await api.project(p.id));
+    } catch (e) {
+      onError(String((e as Error).message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const total = Object.values(st).reduce((a, s) => a + (s.seconds ?? 0), 0);
   const cm = (v: unknown) => num(Number(v) * 100, 1);
 
@@ -139,6 +168,31 @@ export default function ReviewStep({ project, result, onNext }: { project: Proje
             <div className="s">{result.collision ? `${num(m("collision").hulls)} collision pieces` : "no collision"} · {num(ex.validator_errors)} glTF validator errors</div>
           </div>
         </div>
+
+        {flags.length > 0 && (
+          <div className="col quality" style={{ gap: 8 }}>
+            <h3>Quality ({flags.length})</h3>
+            <span className="muted small">The asset was made, with these compromises. They are listed in quality.md next to the exported files.</span>
+            {flags.map((f) => (
+              <div key={f.i} className={`quality-item ${f.kind}`}>
+                <div className="row" style={{ gap: 6, alignItems: "baseline" }}>
+                  <span className={`badge ${f.kind === "gate" ? "warn" : "accent"}`}>{f.kind === "gate" ? "Check missed" : "Fallback"}</span>
+                  <b>{STAGE_NAMES[f.stage] ?? f.stage}</b>
+                </div>
+                <span>{f.message.replace(/^[^:]*: /, "")}</span>
+                {f.fix && <span className="fix">Try: {f.fix}</span>}
+                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                  <button className="btn sm" onClick={() => setAccepted(new Set([...accepted, f.i]))} title="Keep the asset as it is">Continue anyway</button>
+                  {f.retry && (
+                    <button className="btn sm primary" disabled={busy} onClick={() => retry(f)}
+                      title={`Run again with ${JSON.stringify(f.retry.params)}`}>Retry with {f.retry.name}</button>
+                  )}
+                  <button className="btn sm ghost" onClick={onSettings}>Change settings</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {warnings.length > 0 && (
           <div className="col" style={{ gap: 8 }}>

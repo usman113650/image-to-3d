@@ -9,3 +9,5 @@ order and a warning is given. A mix of named and unnamed files is an error, beca
 two views without anyone noticing. A single image is the front.
 
 **Current number.** None yet. It warns below 512 px on the short side.
+
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: use what can be read: unreadable images skipped, the first 4 used, views taken in order when the names are unclear, the first image as front. It stops only when no image can be read. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

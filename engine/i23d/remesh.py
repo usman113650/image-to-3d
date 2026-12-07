@@ -143,3 +143,153 @@ def autoremesh(cleaned: Cleaned, target_quads: int, work: Path, exe: str, tolera
         knob = max(50, round(knob * target_quads / len(F)))
     _, V, F = best
     return Remeshed(verts=V / cleaned.scale + cleaned.centre, faces=F, tries=log)
+
+
+# ---------------------------------------------------------------- last resort: quad-dominant
+
+def pair_quads(V: np.ndarray, T: np.ndarray, max_bend_deg: float = 30.0) -> list[list[int]]:
+    """Join triangles two by two across shared edges into quads, best pairs first; unpaired triangles stay.
+    A pair is allowed when the two triangles bend less than `max_bend_deg` and the quad is convex. The score
+    prefers right angles (corners near 90 degrees), which keeps the quads square enough to edit."""
+    V = np.asarray(V, np.float64)
+    T = np.asarray(T, np.int64)
+    n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)
+    edges: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    for t, tri in enumerate(T):
+        for k in range(3):
+            a, b = int(tri[k]), int(tri[(k + 1) % 3])
+            edges.setdefault((min(a, b), max(a, b)), []).append((t, k))
+    cand = []
+    cos_bend = np.cos(np.radians(max_bend_deg))
+    for (a, b), uses in edges.items():
+        if len(uses) != 2:
+            continue
+        (t1, k1), (t2, k2) = uses
+        if float(n[t1] @ n[t2]) < cos_bend:
+            continue
+        # quad: t1's corners starting after the shared edge, then t2's opposite corner
+        x = int(T[t1][(k1 + 2) % 3])
+        y = int(T[t2][(k2 + 2) % 3])
+        q = [int(T[t1][k1]), y, int(T[t1][(k1 + 1) % 3]), x]  # a, opposite-in-t2, b, opposite-in-t1
+        P = V[q]
+        e_prev = P - np.roll(P, 1, 0)
+        e_next = np.roll(P, -1, 0) - P
+        cr = np.cross(e_prev, e_next) @ (n[t1] + n[t2])
+        if (cr <= 0).any():
+            continue  # not convex
+        cosang = (-(e_prev * e_next).sum(1)) / np.maximum(
+            np.linalg.norm(e_prev, axis=1) * np.linalg.norm(e_next, axis=1), 1e-30)
+        cand.append((float(np.abs(cosang).max()), t1, t2, q))
+    cand.sort(key=lambda c: c[0])
+    used = np.zeros(len(T), bool)
+    out = []
+    for _, t1, t2, q in cand:
+        if used[t1] or used[t2]:
+            continue
+        used[t1] = used[t2] = True
+        out.append(q)
+    out += [T[t].tolist() for t in np.flatnonzero(~used)]
+    return out
+
+
+def folded(V: np.ndarray, T: np.ndarray) -> np.ndarray:
+    """Triangles that face away from their own corners' normals (area-weighted vertex normals): fold-overs."""
+    N = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    vn = np.zeros_like(V)
+    for k in range(3):
+        np.add.at(vn, T[:, k], N)
+    return (vn[T].sum(1) * N).sum(1) <= 0
+
+
+def unfold(V: np.ndarray, T: np.ndarray, rounds: int = 10) -> tuple[np.ndarray, np.ndarray, int]:
+    """Collapse the shortest edge of every folded-over triangle (see `folded`), a few rounds, until none is left.
+    Quadric decimation to a low budget folds small slivers over at sharp creases and thin parts (66 of 2874
+    triangles, 0.8 % of the area, on the AI-set binoculars); smoothing them out makes it worse, removing them
+    works. Returns the mesh and how many triangles were removed."""
+    import pymeshlab as ml
+
+    V, T = np.array(V, np.float64), np.array(T, np.int64)
+    n0 = len(T)
+    for _ in range(rounds):
+        bad = np.flatnonzero(folded(V, T))
+        if not len(bad):
+            break
+        rep, done = np.arange(len(V)), set()
+        for t in bad:
+            tri = T[t]
+            if any(int(v) in done for v in tri):
+                continue  # a neighbour's collapse moved it: next round
+            k = int(np.argmin([np.linalg.norm(V[tri[k]] - V[tri[(k + 1) % 3]]) for k in range(3)]))
+            a, c = tri[k], tri[(k + 1) % 3]
+            V[a] = (V[a] + V[c]) / 2
+            rep[c] = a
+            done.update(int(v) for v in tri)
+        T = rep[T]
+        T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]
+        ms = ml.MeshSet()
+        ms.add_mesh(ml.Mesh(vertex_matrix=V, face_matrix=T.astype(np.int32)))
+        ms.meshing_remove_duplicate_faces()
+        ms.meshing_repair_non_manifold_edges()
+        ms.meshing_remove_unreferenced_vertices()
+        V, T = ms.current_mesh().vertex_matrix().copy(), ms.current_mesh().face_matrix().astype(np.int64)
+    return V, T, n0 - len(T)
+
+
+def _bowtie(V: np.ndarray, f: list[int]) -> bool:
+    """A quad whose halves face opposite ways when split along the 1-3 diagonal (an engine may pick either)."""
+    if len(f) != 4:
+        return False
+    a, b, c, d = V[f]
+    return float(np.cross(c - b, d - b) @ np.cross(d - b, a - b)) < 0
+
+
+def unpair_folded(V: np.ndarray, F: list[list[int]], rounds: int = 10) -> tuple[list[list[int]], int]:
+    """Quads from pair_quads that face away from their corners' normals (Newell normal against the summed
+    area-weighted vertex normals, as the export re-import check measures them) split back into the two
+    triangles they were made of (pair_quads writes a quad as a, y, b, x with a-b the shared edge, so the
+    0-2 diagonal gives them back). Repeats, since a split changes its neighbours' vertex normals."""
+    V = np.asarray(V, np.float64)
+    F = [list(f) for f in F]
+    split = 0
+    for _ in range(rounds):
+        N = np.array([np.cross(V[f], V[np.roll(f, -1)]).sum(0) for f in F])
+        vn = np.zeros_like(V)
+        for f, n in zip(F, N):
+            vn[f] += n
+        folds = [i for i, (f, n) in enumerate(zip(F, N)) if float(vn[f].sum(0) @ n) <= 0 or _bowtie(V, f)]
+        if not folds:
+            break
+        # a folded quad splits; a folded triangle (folded by a quad's weight on its corners' normals) splits
+        # the quads that share a corner with it
+        corners = {v for i in folds if len(F[i]) == 3 for v in F[i]}
+        bad = {i for i, f in enumerate(F) if len(f) == 4 and (i in folds or corners.intersection(f))}
+        if not bad:
+            break
+        out = []
+        for i, f in enumerate(F):
+            out += [[f[0], f[1], f[2]], [f[0], f[2], f[3]]] if i in bad else [f]
+        F, split = out, split + len(bad)
+    return F, split
+
+
+def quad_dominant(cleaned: Cleaned, target_quads: int) -> Remeshed:
+    """The retopo stage's last resort, which always gives a mesh: the cleaned high-poly decimated to twice the
+    quad budget in triangles, fold-overs removed (unfold), then paired into quads (pair_quads), folded quads split back (unpair_folded). Mostly quads, some triangles, irregular
+    flow; it keeps the shape, which a failed quad remesh may not."""
+    import pymeshlab as ml
+
+    ref = cleaned.reference
+    ms = ml.MeshSet()
+    ms.add_mesh(ml.Mesh(vertex_matrix=np.asarray(ref.vertices, np.float64),
+                        face_matrix=np.asarray(ref.faces, np.int32)))
+    ms.meshing_decimation_quadric_edge_collapse(targetfacenum=max(2 * int(target_quads), 200), qualitythr=0.6,
+                                                preservenormal=True, preservetopology=True,
+                                                optimalplacement=True, planarquadric=True)
+    ms.meshing_remove_unreferenced_vertices()
+    V, T, _ = unfold(ms.current_mesh().vertex_matrix(), ms.current_mesh().face_matrix())
+    # our pairing, not MeshLab's tri-to-quad: that one flips diagonals, so its quads (95 % vs 70 % on the AI-set
+    # binoculars) fold over where the triangles didn't, 2.7 % of them, and the re-import check fails
+    F, _ = unpair_folded(V, pair_quads(V, T))
+    return Remeshed(verts=np.asarray(V, np.float64), faces=F, tries=[{"target": int(target_quads),
+                                                                      "faces": len(F), "method": "quad-dominant"}])

@@ -6,11 +6,11 @@ from typing import Literal
 from PIL import Image
 
 from ..images import centre_on_square, find_mask
-from ..stage import Params, Stage, StageResult, Warn
+from ..stage import Params, Rung, Stage, StageResult, Warn
 
 
 class PrepareParams(Params):
-    mask: Literal["auto", "alpha", "rembg", "border"] = "auto"
+    mask: Literal["auto", "alpha", "rembg", "border", "none"] = "auto"  # none: whole image (fallback)
     size: int = 1024  # canvas side, px
     fill: float = 0.85  # longest side of the object as a share of the canvas (the M2 bake-off value)
 
@@ -22,6 +22,7 @@ class Prepare(Stage):
     Params = PrepareParams
     needs = ("ingest",)
     gates = {"min_coverage": (">", 0.001)}
+    rungs = (Rung("key out the background by colour", {"mask": "border"}), Rung("no cut-out", {"mask": "none"}))
 
     def run(self, ctx, p: PrepareParams) -> StageResult:
         ing = ctx.input("ingest")

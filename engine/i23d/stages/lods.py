@@ -18,7 +18,7 @@ import trimesh
 from .. import blender as BL
 from .. import uvq
 from ..quality import Surface, shape
-from ..stage import Params, Stage, StageError, StageResult, Warn
+from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 
 LOD0_P99 = 0.75  # % of the diagonal, the retopo gate
 
@@ -40,6 +40,7 @@ class Lods(Stage):
     Params = LodsParams
     needs = ("bake",)
     gates = {"err_ratio": ("<=", 1.0), "reduction_ok": ("==", 1)}
+    rungs = (Rung("no LODs", {"ratios": ()}),)
 
     def run(self, ctx, p: LodsParams) -> StageResult:
         bake = ctx.input("bake")
@@ -51,6 +52,8 @@ class Lods(Stage):
             warns.append(Warn("few_lods", f"LOD0 has only {n0} triangles, so {len(p.ratios) - len(ratios)} of "
                               f"the {len(p.ratios)} LODs would have fewer than {p.min_triangles} and aren't made",
                               "nothing to do; a small object needs fewer LODs"))
+        if not p.ratios:
+            warns.append(Warn("fallback_no_lods", "no LODs were made", "retry the LODs once Blender works"))
         if not ratios:
             metrics.update({"err_ratio": 0.0, "reduction_ok": 1})
             return StageResult(files=files, data=data, metrics=metrics, warnings=warns)
