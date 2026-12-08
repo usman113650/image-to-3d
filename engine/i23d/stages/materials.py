@@ -11,6 +11,13 @@ The shape models give no colour, so colour comes from the photos themselves:
 6. roughness and metal: one value each, from a preset or settings, packed with the bake's AO into an ORM
    texture (occlusion R, roughness G, metal B).
 
+Which colour method (R2, method "auto"): photos or AI views of 2-4 sides are projected and blended as above.
+One image can't be blended: it is projected alone, the unseen half takes the colour of its mirror image across
+the object's left-right and front-back planes where the shape is symmetric, and the light is left in (de-light
+must guess the light on sides it can't see and brightened them). Method "paint" (optional, slow, the whole
+8 GB card): Hunyuan3D-Paint draws six consistent views from the front image; the front image wins where it
+sees the surface well.
+
 Check: `colour_err` re-renders the projected colour (before de-lighting) from each photo's camera and compares
 it with the photo (mean absolute difference, sRGB 0-1). It measures alignment, blur and seams; how well the
 light was removed is measured against the regression set's true textures (scripts/materials/).
@@ -51,17 +58,18 @@ class MaterialsParams(Params):
     roughness: float = 0.5
     metallic: float = 0.0
     min_iou: float = 0.8  # a photo whose camera fits worse than this is left out
-    method: Literal["project", "flat"] = "project"  # flat: one colour, the cut-out's average (the fallback)
+    # auto: "mirror" for one image, else "project". flat: one colour, the cut-out's average (the last fallback)
+    method: Literal["auto", "project", "mirror", "paint", "flat"] = "auto"
 
 
 class Materials(Stage):
     id = "materials"
     title = "Colour and PBR textures"
-    version = 1
+    version = 2
     Params = MaterialsParams
     needs = ("prepare", "retopo", "bake")
     gates = {"colour_err": ("<=", 0.05)}
-    rungs = (Rung("one flat colour", {"method": "flat"}),)
+    rungs = (Rung("project the photos", {"method": "project"}), Rung("one flat colour", {"method": "flat"}))
 
     def run(self, ctx, p: MaterialsParams) -> StageResult:
         prep, rt, bake = ctx.input("prepare"), ctx.input("retopo"), ctx.input("bake")
@@ -76,8 +84,9 @@ class Materials(Stage):
         if p.method == "flat":
             return _flat(ctx, p, prep, ao_img, res)
 
-        ctx.progress(0.05, "fitting a camera to each photo")
         views = prep.data["views"]
+        method = p.method if p.method != "auto" else ("mirror" if len(views) == 1 else "project")
+        ctx.progress(0.05, "fitting a camera to each photo")
         imgs, masks, warns = {}, {}, []
         for v in views:
             rgba = np.asarray(Image.open(prep.path(v)).convert("RGBA"), np.float32) / 255
@@ -94,22 +103,38 @@ class Materials(Stage):
         if not used:
             used = [max(views, key=lambda v: cams[v].iou)]
 
-        ctx.progress(0.3, "projecting the photos onto the texture")
         atlas = TX.Atlas(V, tris, cuv, N, res)
-        cols, wgts = [], []
-        for v in used:
-            c, w = TX.view_samples(atlas, cams[v], imgs[v], V, tris, p.edge_px, p.view_power)
-            cols.append(c)
-            wgts.append(w)
-        col, tot, gains = TX.blend(cols, wgts, p.level, p.spec_k)
-        seen = tot > 1e-3
-        col = TX.fill_unseen(atlas, col, seen)
+        delight = p.delight
+        if method in ("mirror", "paint"):
+            from ..texturing import TexInput, hero_view
+
+            hero = hero_view(views) if hero_view(views) in used else used[0]
+            inp = TexInput(V, tris, cuv, N, np.asarray(QV), QF, res, ao_img, imgs, hero, {hero: cams[hero]}, atlas)
+            if method == "mirror":
+                from ..texturing.hero import hero_only
+
+                ctx.progress(0.3, "projecting the image, mirroring it onto the sides it can't see")
+                col, tot, _ = hero_only(inp, front_back=True, edge_px=p.edge_px, power=p.view_power)
+            else:
+                col, tot = _paint(ctx, inp)
+            used, gains, delight = [hero], np.ones(3), "off"  # AI images come evenly lit (see above)
+            seen = tot > 1e-3
+        else:
+            ctx.progress(0.3, "projecting the photos onto the texture")
+            cols, wgts = [], []
+            for v in used:
+                c, w = TX.view_samples(atlas, cams[v], imgs[v], V, tris, p.edge_px, p.view_power)
+                cols.append(c)
+                wgts.append(w)
+            col, tot, gains = TX.blend(cols, wgts, p.level, p.spec_k)
+            seen = tot > 1e-3
+            col = TX.fill_unseen(atlas, col, seen)
 
         ctx.progress(0.7, "taking the light out")
         ao = TX.bilinear(ao_img[..., None], _texel_xy(atlas))[:, 0] if ao_img is not None else np.ones(atlas.n)
-        if p.delight != "off":
+        if delight != "off":
             alb, light, coef = TX.delight(col, atlas.nrm, ao, np.where(seen, np.minimum(tot, 1.0), 0),
-                                          p.ao_strength, order=1 if p.delight == "soft" else 2)
+                                          p.ao_strength, order=1 if delight == "soft" else 2)
         else:
             alb, light, coef = col, np.ones(atlas.n), np.zeros(1)
 
@@ -146,7 +171,7 @@ class Materials(Stage):
                               "filled from its neighbours", "add photos of the sides you haven't shown"))
         metrics = {
             "colour_err": round(float(np.mean(errs)), 4), "colour_err_max": round(float(np.max(errs)), 4),
-            "seen_pct": round(seen_pct, 1), "views_used": len(used),
+            "seen_pct": round(seen_pct, 1), "views_used": len(used), "method": method,
             "cam_iou_min": round(min(cams[v].iou for v in views), 3),
             "pitch_deg": round(float(np.mean([cams[v].pitch for v in used])), 1),
             "light_range": round(float(np.percentile(light, 95) / max(np.percentile(light, 5), 1e-3)), 2),
@@ -156,6 +181,22 @@ class Materials(Stage):
                                   "seen": "seen.png", "cameras": "cameras.json"},
                            data={"roughness": rough, "metallic": metal, "sh": coef.tolist()},
                            metrics=metrics, warnings=warns, preview="materials_preview.png")
+
+
+def _paint(ctx, inp):
+    """Hunyuan3D-Paint's six views, back-projected; the front image wins where it sees well. Frees the GPU after."""
+    from ..texturing.paint import Painter, hero_merge, paint_texture
+    from .. import texture as TX
+
+    ctx.progress(0.2, "painting six views (slow: about 1-10 minutes)")
+    painter = Painter()
+    try:
+        col, tot, _ = paint_texture(inp, painter)
+    finally:
+        painter.unload()
+    col, tot, _ = hero_merge(inp, col, tot, hero_first=True)
+    col = TX.fill_unseen(inp.atlas, col, tot > 1e-6)
+    return col, tot
 
 
 def _flat(ctx, p: MaterialsParams, prep, ao_img, res: int) -> StageResult:
