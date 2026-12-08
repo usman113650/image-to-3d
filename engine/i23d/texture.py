@@ -123,19 +123,25 @@ def blend(cols: list[np.ndarray], wgts: list[np.ndarray], level: bool = True, sp
     return col, tot, gains
 
 
-def fill_unseen(atlas: Atlas, col: np.ndarray, seen: np.ndarray, k: int = 8) -> np.ndarray:
+def fill_unseen(atlas: Atlas, col: np.ndarray, seen: np.ndarray, k: int = 8, nrm_power: float = 0.0) -> np.ndarray:
     """Texels no photo saw (the underside, deep cavities) take the colour of the nearest seen surface in 3-D,
-    averaged over a few neighbours so the fill isn't speckled."""
+    averaged over a few neighbours so the fill isn't speckled. `nrm_power` > 0: neighbours whose surface faces
+    the same way count more (weight x max(n.n', 0.05)^p over 4k candidates), so a fill doesn't carry a face's
+    colour round a sharp edge onto the side next to it."""
     if seen.all() or not seen.any():
         return col
     out = col.copy()
     src = np.nonzero(seen)[0]
     src = src[:: max(1, len(src) // 200_000)]  # plenty for a fill; far queries into a huge tree are slow
     tree = cKDTree(atlas.pos[src])
-    d, i = tree.query(atlas.pos[~seen], k=min(k, len(src)), workers=-1)
+    kk = min(k * 4 if nrm_power > 0 else k, len(src))
+    d, i = tree.query(atlas.pos[~seen], k=kk, workers=-1)
     if i.ndim == 1:
         i, d = i[:, None], d[:, None]
     w = 1.0 / np.maximum(d, 1e-6)
+    if nrm_power > 0:
+        dots = np.einsum("nkc,nc->nk", atlas.nrm[src][i], atlas.nrm[~seen])
+        w = w * np.clip(dots, 0.05, 1.0) ** nrm_power
     out[~seen] = (col[src][i] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
     return out
 

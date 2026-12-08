@@ -31,8 +31,9 @@ import numpy as np
 from PIL import Image
 
 from .. import texture as TX
-from ..project import fit_cameras, scaled
+from ..project import ONE_IMAGE_YAW, fit_cameras, scaled
 from ..quality import read_obj
+from ..regions import PALETTE, regions
 from ..stage import Params, Rung, Stage, StageResult, Warn
 
 
@@ -57,6 +58,9 @@ class MaterialsParams(Params):
         = None
     roughness: float = 0.5
     metallic: float = 0.0
+    # Per part (R3): the texture is split into colour regions (regions.py, largest first, shown in the review);
+    # each may take its own preset, e.g. ["wood", "metal"] for a hammer. None, or a None entry: the object's own.
+    region_presets: list[str | None] | None = None
     min_iou: float = 0.8  # a photo whose camera fits worse than this is left out
     # auto: "mirror" for one image, else "project". flat: one colour, the cut-out's average (the last fallback)
     method: Literal["auto", "project", "mirror", "paint", "flat"] = "auto"
@@ -65,7 +69,7 @@ class MaterialsParams(Params):
 class Materials(Stage):
     id = "materials"
     title = "Colour and PBR textures"
-    version = 2
+    version = 3
     Params = MaterialsParams
     needs = ("prepare", "retopo", "bake")
     gates = {"colour_err": ("<=", 0.05)}
@@ -93,7 +97,8 @@ class Materials(Stage):
             imgs[v] = rgba
             masks[v] = np.asarray(Image.fromarray((rgba[..., 3] * 255).astype(np.uint8)).resize(
                 (p.fit_res, p.fit_res), Image.BILINEAR)) > 127
-        cams = {v: scaled(c, imgs[v].shape[0] / p.fit_res) for v, c in fit_cameras(np.asarray(QV), QF, masks).items()}
+        cams = {v: scaled(c, imgs[v].shape[0] / p.fit_res) for v, c in fit_cameras(
+            np.asarray(QV), QF, masks, yaw_range=ONE_IMAGE_YAW if len(views) == 1 else 25.0).items()}
         ctx.check_cancelled()
         used = [v for v in views if cams[v].iou >= p.min_iou]
         for v in views:
@@ -146,9 +151,23 @@ class Materials(Stage):
         orm = np.zeros((res, res, 3), np.float32)
         orm[..., 0] = ao_img if ao_img is not None else 1.0
         rough, metal = PRESETS[p.preset] if p.preset else (p.roughness, p.metallic)
-        orm[..., 1] = rough
-        orm[..., 2] = metal
+        ctx.progress(0.85, "finding the parts by colour")
+        lab, reg = _regions(atlas, TX.linear_to_srgb(alb), seen)
+        rr = np.full(atlas.n, rough, np.float32)
+        mm = np.full(atlas.n, metal, np.float32)
+        for i, r in enumerate(reg):
+            pr = (p.region_presets or [])[i] if i < len(p.region_presets or []) else None
+            if pr:
+                if pr not in PRESETS:
+                    raise ValueError(f"unknown preset {pr!r} for region {i + 1}")
+                rr[lab == i], mm[lab == i] = PRESETS[pr]
+            r["preset"] = pr
+        orm[..., 1] = TX.dilate(atlas.image(rr[:, None].repeat(3, 1)), atlas.mask)[..., 0]
+        orm[..., 2] = TX.dilate(atlas.image(mm[:, None].repeat(3, 1)), atlas.mask)[..., 0]
+        rough, metal = round(float(rr.mean()), 3), round(float(mm.mean()), 3)
         _save_rgb(ctx.dir / "orm.png", orm)
+        pal = np.array(PALETTE, np.float32)
+        _save_rgb(ctx.dir / "regions.png", TX.dilate(atlas.image(pal[lab % len(pal)]), atlas.mask))
         _save_rgb(ctx.dir / "seen.png", TX.dilate(atlas.image(np.repeat(seen[:, None].astype(np.float32), 3, 1)),
                                                   atlas.mask))
 
@@ -175,11 +194,11 @@ class Materials(Stage):
             "cam_iou_min": round(min(cams[v].iou for v in views), 3),
             "pitch_deg": round(float(np.mean([cams[v].pitch for v in used])), 1),
             "light_range": round(float(np.percentile(light, 95) / max(np.percentile(light, 5), 1e-3)), 2),
-            "gain_spread": round(float(gains.max() / gains.min()), 3), "res": res,
+            "gain_spread": round(float(gains.max() / gains.min()), 3), "res": res, "regions": len(reg),
         }
         return StageResult(files={"basecolor": "basecolor.png", "orm": "orm.png", "lit": "lit.png",
-                                  "seen": "seen.png", "cameras": "cameras.json"},
-                           data={"roughness": rough, "metallic": metal, "sh": coef.tolist()},
+                                  "seen": "seen.png", "cameras": "cameras.json", "regions": "regions.png"},
+                           data={"roughness": rough, "metallic": metal, "sh": coef.tolist(), "regions": reg},
                            metrics=metrics, warnings=warns, preview="materials_preview.png")
 
 
@@ -226,6 +245,22 @@ def _flat(ctx, p: MaterialsParams, prep, ao_img, res: int) -> StageResult:
                        data={"roughness": rough, "metallic": metal, "sh": [], "colour": hexc},
                        metrics={"res": res, "method": "flat", "seen_pct": 0.0}, warnings=[warn],
                        preview="materials_preview.png")
+
+
+def _regions(atlas, base_srgb: np.ndarray, seen: np.ndarray):
+    """Colour regions, largest first: a label per texel and, per region, its share, colour (hex) and palette
+    colour (how regions.png and the review show it)."""
+    lab, info = regions(base_srgb, atlas.pos, seen)
+    order = np.argsort([-r["share"] for r in info])
+    remap = np.empty(len(order), np.int64)
+    remap[order] = np.arange(len(order))
+    lab = remap[lab]
+    out = []
+    for k, i in enumerate(order):
+        rgb = info[i]["rgb"]
+        out.append({"share": info[i]["share"], "colour": "#" + "".join(f"{int(round(c * 255)):02x}" for c in rgb),
+                    "swatch": "#" + "".join(f"{int(round(c * 255)):02x}" for c in PALETTE[k % len(PALETTE)])})
+    return lab, out
 
 
 def _texel_xy(atlas):

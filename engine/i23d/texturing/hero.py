@@ -54,17 +54,21 @@ def mirror_fill(inp: TexInput, col: np.ndarray, w: np.ndarray, axes=(0,), tol: f
     return col, w, filled / max(a.n, 1)
 
 
-def hero_only(inp: TexInput, front_back: bool = False, edge_px: float = 6.0, power: float = 3.0):
-    """Returns linear colour (n, 3), weight (n,), info."""
+def hero_only(inp: TexInput, front_back: bool = False, edge_px: float = 6.0, power: float = 3.0,
+              min_cos: float = 0.0, nrm_power: float = 0.0):
+    """Returns linear colour (n, 3), weight (n,), info. `min_cos`: texels the hero sees at a grazing angle (cos
+    below it) count as unseen and are filled instead. `nrm_power`: see texture.fill_unseen."""
     t0 = time.perf_counter()
     cam = inp.camera([inp.hero])[inp.hero]
     t_fit = time.perf_counter() - t0
     a = inp.atlas
     col, w = TX.view_samples(a, cam, inp.views[inp.hero], inp.V, inp.tris, edge_px, power)
+    if min_cos > 0:
+        w = np.where((a.nrm * cam.towards(a.pos)).sum(1) < min_cos, 0.0, w).astype(np.float32)
     seen0 = float((w > 1e-3).mean())
     col, w, mir = mirror_fill(inp, col, w, axes=(0, 2) if front_back else (0,))
     seen = w > 1e-3
-    col = TX.fill_unseen(a, col, seen)
+    col = TX.fill_unseen(a, col, seen, nrm_power=nrm_power)
     info = {"fit_s": round(t_fit, 1), "hero_iou": round(cam.iou, 3), "seen_pct": round(100 * seen0, 1),
             "mirror_pct": round(100 * mir, 1)}
     return col, w, info

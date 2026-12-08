@@ -112,7 +112,8 @@ def test_materials_on_the_pipeline(views, home):
 
     ev = []
     last = Pipeline().run(Job(images=views, size="90 cm tall", params={"generate": {"model": "placeholder"},
-                                                                       "bake": {"ao_samples": 8}},
+                                                                       "bake": {"ao_samples": 8},
+                                                                       "materials": {"region_presets": ["metal"]}},
                               formats=["glb", "obj"]), emit=ev.append)
     assert last["type"] == "job_done", last
     m = {e["stage"]: e for e in ev if e["type"] == "stage_done"}["materials"]["metrics"]
@@ -123,7 +124,26 @@ def test_materials_on_the_pipeline(views, home):
     g = trimesh.load(out / "asset.glb", force="mesh")
     mat = g.visual.material
     assert mat.baseColorTexture is not None and mat.metallicRoughnessTexture is not None
+    orm = np.asarray(mat.metallicRoughnessTexture.convert("RGB"), np.float32) / 255
+    assert orm[..., 2].mean() > 0.95 and abs(orm[..., 1].mean() - 0.35) < 0.02  # the one region took "metal"
     base = np.asarray(mat.baseColorTexture.convert("RGB"), float).reshape(-1, 3).mean(0)
     assert base[0] > base[1] > base[2]  # the blob photos are rust red (180, 60, 40)
     mtl = (out / "asset.mtl").read_text()
     assert "map_Kd asset_basecolor.png" in mtl and "map_Pr asset_roughness.png" in mtl
+
+
+def test_regions_split_parts_by_colour():
+    """Two parts of different colour (a wooden handle, a grey head), with texture noise: two regions, each part
+    one region (bar the border), the speckles joined to the part around them."""
+    from i23d.regions import regions
+
+    rng = np.random.default_rng(0)
+    pos = rng.uniform(0, 1, (20000, 3))
+    head = pos[:, 1] > 0.7
+    base = np.where(head[:, None], [0.45, 0.45, 0.47], [0.55, 0.36, 0.2]) + rng.normal(0, 0.02, (len(pos), 3))
+    speck = rng.random(len(pos)) < 0.02
+    base[speck] = [0.1, 0.1, 0.1]
+    lab, info = regions(np.clip(base, 0, 1), pos)
+    assert len(info) == 2
+    h, b = np.bincount(lab[head]).argmax(), np.bincount(lab[~head]).argmax()
+    assert h != b and (lab[head] == h).mean() > 0.97 and (lab[~head] == b).mean() > 0.97  # only the border mixes
