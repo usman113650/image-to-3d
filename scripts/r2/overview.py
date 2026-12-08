@@ -1,7 +1,7 @@
 """Side-by-side overview: for each object, the true colour turntable, then each method's (from the per-method
 sheets the bake-off wrote: top row truth, bottom row the method).
 
-  C:/i23d/venv/Scripts/python.exe scripts/r2/overview.py <bakeoff out dir> <png> <methods> <objects>
+  C:/i23d/venv/Scripts/python.exe scripts/r2/overview.py <bakeoff out dir[,more dirs]> <png> <methods> <objects>
 """
 import json
 import sys
@@ -9,12 +9,18 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-out, png, methods, assets = Path(sys.argv[1]), sys.argv[2], sys.argv[3].split(","), sys.argv[4].split(",")
-rows = {(r["asset"], r["method"]): r for r in json.loads((out / "rows.json").read_text(encoding="utf-8"))}
+outs, png, methods, assets = [Path(p) for p in sys.argv[1].split(",")], sys.argv[2], sys.argv[3].split(","), sys.argv[4].split(",")
+rows = {(r["asset"], r["method"]): r for out in outs for r in json.loads((out / "rows.json").read_text(encoding="utf-8"))}
+
+
+def sheet_of(a, m):
+    return next((o / a / f"{m}_sheet.jpg" for o in outs if (o / a / f"{m}_sheet.jpg").exists()), outs[0] / a / "-")
+
+
 W = 1400
 strips = []
 for a in assets:
-    first = Image.open(out / a / f"{methods[0]}_sheet.jpg")
+    first = Image.open(sheet_of(a, methods[0]))
     w, h = first.size
     half = int(h * 0.47)
     k = W / w
@@ -26,7 +32,7 @@ for a in assets:
         return c
     strips.append(lab(first.crop((0, 0, w, half)), f"{a}\ntruth"))
     for m in methods:
-        f = out / a / f"{m}_sheet.jpg"
+        f = sheet_of(a, m)
         if not f.exists():
             continue
         r = rows.get((a, m), {})
