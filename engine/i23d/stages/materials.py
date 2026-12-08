@@ -31,7 +31,7 @@ import numpy as np
 from PIL import Image
 
 from .. import texture as TX
-from ..project import ONE_IMAGE_YAW, fit_cameras, scaled
+from ..project import fit_cameras, fit_kw, scaled
 from ..quality import read_obj
 from ..regions import PALETTE, regions
 from ..stage import Params, Rung, Stage, StageResult, Warn
@@ -98,7 +98,7 @@ class Materials(Stage):
             masks[v] = np.asarray(Image.fromarray((rgba[..., 3] * 255).astype(np.uint8)).resize(
                 (p.fit_res, p.fit_res), Image.BILINEAR)) > 127
         cams = {v: scaled(c, imgs[v].shape[0] / p.fit_res) for v, c in fit_cameras(
-            np.asarray(QV), QF, masks, yaw_range=ONE_IMAGE_YAW if len(views) == 1 else 25.0).items()}
+            np.asarray(QV), QF, masks, **fit_kw(len(views))).items()}
         ctx.check_cancelled()
         used = [v for v in views if cams[v].iou >= p.min_iou]
         for v in views:

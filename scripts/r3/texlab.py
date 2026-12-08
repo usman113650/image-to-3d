@@ -74,7 +74,12 @@ def main() -> int:
     ap.add_argument("--variants", required=True)
     ap.add_argument("--assets", default=",".join(ASSETS))
     ap.add_argument("--out", required=True)
+    ap.add_argument("--prior-w", type=float, default=None, help="override project.ONE_IMAGE_PRIOR_W (tilt prior)")
     a = ap.parse_args()
+    if a.prior_w is not None:
+        import i23d.project as PJ
+
+        PJ.ONE_IMAGE_PRIOR_W = a.prior_w
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     rp = out / "rows.json"
