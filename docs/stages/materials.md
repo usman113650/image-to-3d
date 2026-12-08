@@ -17,8 +17,12 @@ UVs from the uv stage. The shape models give no colour, so the colour comes from
 4. *De-light (soft).* The light baked into the photos is modelled as ambient + one direction (order-1
    spherical harmonics, robust fit, so colour patches count as outliers) times half the bake's AO, and divided
    out. A texel is never brightened more than ~3×.
-5. *Roughness, metal.* One value each, from `preset` (plastic, painted, metal, wood, ceramic, stone,
-   fabric, rubber, organic) or `roughness`/`metallic`. Default 0.5 / 0.
+5. *Roughness, metal.* The base colour is split into parts by colour (`regions.py`: Lab k-means, close
+   colours merged, parts under 3 % dropped, smoothed over the surface; `regions.png`). Each part takes a
+   preset from `region_presets` (plastic, painted, metal, wood, ceramic, stone, fabric, rubber, organic),
+   picked in the review's Parts panel; parts without one use the object's `preset` or
+   `roughness`/`metallic` (default 0.5 / 0). Colour alone can't tell metal from grey plastic (on the
+   regression set the hammer's steel head and the drill's grey plastic look alike), so nothing is guessed.
 
 **Why these choices** (all on the 10 regression objects, scored against their true Poly Haven textures with
 `scripts/materials/run.py`; "albedo err" = mean |ours − truth|, sRGB 0–1, after one exposure gain per object,
@@ -60,6 +64,11 @@ another (unverified: likely the 8 GB card spilling into shared memory). Fallback
 the photo (mean absolute difference, sRGB 0–1, averaged over the photos). It checks alignment, blur and
 seams, not the de-lighting (that needs the truth, which only the regression set has).
 
+**One-image camera (R3).** With one image the turn is searched all the way round (`ONE_IMAGE_YAW`), not
+±25° from the named view: hero shots sit 25–45° round, and the clamp projected the texture from the wrong
+side (alarm clock 0.267 → 0.168, TV 0.193 → 0.126). Left-right symmetric shapes can still come out
+mirrored (unverified how often).
+
 **Current numbers** (2026-12-04, cloud CPU, method B photos, on the M5 quads):
 
 | asset | camera fit IoU (worst photo) | tilt found (true 28°) | seen % | colour_err | albedo err, none → de-lit | roughness err (default 0.5) |
@@ -82,8 +91,7 @@ base colour texture) and `materials/overview.jpg`.
 **Limits (say them).** Inputs are renders, not real photos (no noise, one exposure). The tilt is wrong where
 the outline can't show it: the thin hammer (0°) and the round vase (10°), where tilt and perspective look
 alike; the colour still lines up there (colour_err 0.007 and 0.006). About a quarter of each surface is
-never seen by the four photos (half of the watering can) and is filled from its neighbours. Roughness and
-metal are one value for the whole object, so mixed objects (the hammer's metal head on a wooden handle)
-need a hand edit or per-region materials later.
+never seen by the four photos (half of the watering can) and is filled from its neighbours. Mixed objects (the hammer's metal head on a wooden handle) need the Parts panel: by default every part
+keeps the object's roughness and metal.
 
 **Fallbacks (R1).** If the stage fails it runs again on its next rung: one flat colour: the median colour of the front cut-out. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

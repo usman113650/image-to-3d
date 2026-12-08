@@ -91,6 +91,15 @@ export interface Result {
   maps: Record<string, string>;
   job: { formats?: string[] };
   quality: QualityFlag[];
+  regions?: Region[];
+}
+
+/** A part of the texture found by colour (R3), with the roughness/metal preset it uses (null = the object's). */
+export interface Region {
+  share: number;
+  colour: string;
+  swatch: string;
+  preset: string | null;
 }
 
 export interface EngineEvent {

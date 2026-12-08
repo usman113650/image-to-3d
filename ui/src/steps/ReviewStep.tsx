@@ -22,9 +22,10 @@ const STAGE_NAMES: Record<string, string> = {
 type M = Record<string, number | string | boolean | null>;
 const num = (v: unknown, d = 0) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : "–");
 
-export default function ReviewStep({ project, result, onNext, onSettings, onRerun, onError }: {
+export default function ReviewStep({ project, result, presets, onNext, onSettings, onRerun, onError }: {
   project: Project;
   result: Result;
+  presets: string[];
   onNext: () => void;
   onSettings: () => void;
   onRerun: (p: Project) => void;
@@ -43,6 +44,10 @@ export default function ReviewStep({ project, result, onNext, onSettings, onReru
   const [allNotes, setAllNotes] = useState(false);
   const [accepted, setAccepted] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
+  const regions = result.regions ?? [];
+  const [parts, setParts] = useState<(string | null)[]>(regions.map((r) => r.preset));
+  useEffect(() => setParts((result.regions ?? []).map((r) => r.preset)), [result.regions]);
+  const partsChanged = parts.some((p, i) => p !== (regions[i]?.preset ?? null));
 
   const urls = [result.model, ...result.lods].filter(Boolean) as string[];
 
@@ -91,6 +96,23 @@ export default function ReviewStep({ project, result, onNext, onSettings, onReru
   const flags = (result.quality ?? []).map((f, i) => ({ ...f, i })).filter((f) => !accepted.has(f.i));
   // a fallback's own warning is already a quality flag; don't list it twice
   const warnings = Object.entries(st).flatMap(([sid, s]) => s.warnings.filter((w) => !w.code.startsWith("fallback_")).map((w) => ({ ...w, sid })));
+
+  // Parts: each colour region's material preset becomes params.materials.region_presets and the job runs
+  // again (only the textures and later steps are redone).
+  const applyParts = async () => {
+    setBusy(true);
+    try {
+      const s = project.settings;
+      const params = { ...s.params, materials: { ...(s.params.materials ?? {}), region_presets: parts } };
+      const p = await api.patch(project.id, { settings: { ...s, params } });
+      await api.run(p.id);
+      onRerun(await api.project(p.id));
+    } catch (e) {
+      onError(String((e as Error).message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // "Retry with ...": the stage's next rung becomes this project's setting for it, and the job runs again
   // (earlier steps come from the cache).
@@ -207,6 +229,36 @@ export default function ReviewStep({ project, result, onNext, onSettings, onReru
               <button className="btn ghost sm" onClick={() => setAllNotes(!allNotes)}>
                 {allNotes ? "Show fewer" : `Show all ${warnings.length}`}
               </button>
+            )}
+          </div>
+        )}
+
+        {regions.length > 1 && (
+          <div className="col" style={{ gap: 8 }}>
+            <h3>Parts ({regions.length})</h3>
+            <span className="muted small">
+              Found by colour. Give a part its own material; the others keep {project.settings.preset ?? "the object's roughness and metal"}.
+            </span>
+            {st.materials?.files.regions && (
+              <button className="map" style={{ width: 96 }} onClick={() => setZoom(["Parts", st.materials.files.regions])}>
+                <img src={st.materials.files.regions} alt="parts" loading="lazy" />
+              </button>
+            )}
+            {regions.map((r, i) => (
+              <div key={i} className="row" style={{ gap: 8, alignItems: "center" }}>
+                <span title="Colour in the parts map" style={{ width: 14, height: 14, borderRadius: 3, background: r.swatch, flex: "none" }} />
+                <span title={`Part colour ${r.colour}`} style={{ width: 14, height: 14, borderRadius: 3, background: r.colour, border: "1px solid var(--line, #8884)", flex: "none" }} />
+                <span className="small" style={{ width: 44 }}>{Math.round(r.share * 100)}%</span>
+                <select className="input" value={parts[i] ?? ""} disabled={busy} style={{ flex: 1, padding: "4px 8px" }}
+                  onChange={(e) => setParts(parts.map((p, j) => (j === i ? e.target.value || null : p)))}>
+                  <option value="">Same as object</option>
+                  {presets.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </div>
+            ))}
+            {partsChanged && (
+              <button className="btn sm primary" disabled={busy} onClick={applyParts}
+                title="Redo the textures with these materials (the shape is reused)">Apply materials</button>
             )}
           </div>
         )}
