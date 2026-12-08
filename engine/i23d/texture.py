@@ -156,12 +156,14 @@ def sh_basis(n: np.ndarray) -> np.ndarray:
 
 
 def delight(col: np.ndarray, nrm: np.ndarray, ao: np.ndarray, w: np.ndarray, ao_strength: float = 1.0,
-            order: int = 2, iters: int = 8, min_light: float = 0.35):
+            order: int = 2, iters: int = 8, min_light: float = 0.35, peak_seen: bool = False):
     """Take the light baked into the photos out of the colour. Model: colour = albedo x light(normal) x AO.
     light(normal) is smooth (order-2 spherical harmonics, one set for all channels: the light's tint can't be
     told from the surface's) and is fitted to log-brightness with a robust fit, so that patches of a different
     colour count as outliers rather than as light. The light is scaled so its brightest direction is 1:
-    the albedo is the colour the surface shows when fully lit."""
+    the albedo is the colour the surface shows when fully lit. `peak_seen`: take that brightest direction among
+    the normals the photos saw (weight > 0), not the whole sphere: with one or few images the fitted light is
+    extrapolated to directions nobody saw, and a peak there brightens every colour."""
     L = np.log(np.maximum(col @ np.array([0.2126, 0.7152, 0.0722], np.float32), 1e-4))
     aoc = np.clip(ao, 0.05, 1.0)
     A = sh_basis(nrm)[:, : (order + 1) ** 2]
@@ -175,8 +177,11 @@ def delight(col: np.ndarray, nrm: np.ndarray, ao: np.ndarray, w: np.ndarray, ao_
         s = 1.4826 * np.median(np.abs(r[ww > 0])) + 1e-6
         ww = w * (1.0 / np.maximum(1.0, np.abs(r) / (1.5 * s)))  # Huber
     # brightest direction on the sphere
-    g = np.random.default_rng(0).normal(size=(4000, 3))
-    g /= np.linalg.norm(g, axis=1, keepdims=True)
+    if peak_seen and (w > 0).any():
+        g = nrm[w > 0.1 * float(w.max())]
+    else:
+        g = np.random.default_rng(0).normal(size=(4000, 3))
+        g /= np.linalg.norm(g, axis=1, keepdims=True)
     peak = float((sh_basis(g)[:, : (order + 1) ** 2] @ coef).max())
     light = np.exp(A @ coef - peak) * aoc ** ao_strength
     light = np.maximum(light, min_light)  # never brighten a texel more than 1/min_light times

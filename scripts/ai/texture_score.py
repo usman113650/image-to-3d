@@ -107,12 +107,16 @@ def to_blender(V, T):
     return (V @ T[:3, :3].T + T[:3, 3]) @ GLTF_TO_BLENDER.T
 
 
-def texture_score(asset: str, obj_dir: Path, truth_view: str, sheet: Path | None = None) -> dict:
-    obj_dir = Path(obj_dir)
-    info = json.loads((obj_dir / "ai_render.json").read_text(encoding="utf-8"))
-    views = info["gt_views"]
-    V, F, UV, tex = load_textured(asset)
-    gt_path = str(obj_dir / "gt" / "mesh.glb")
+_ALIGN: dict = {}
+
+
+def align(asset: str, obj_dir: Path) -> list:
+    """The candidate poses of the asset on the truth (see the module doc), remembered per asset: they depend
+    only on the shape, so several textures of one asset are scored on the same poses."""
+    key = (str(asset), str(obj_dir))
+    if key in _ALIGN:
+        return _ALIGN[key]
+    gt_path = str(Path(obj_dir) / "gt" / "mesh.glb")
     s = score(asset, gt_path)
     gt = sample(load_mesh(gt_path))
     tree = cKDTree(gt)
@@ -127,6 +131,19 @@ def texture_score(asset: str, obj_dir: Path, truth_view: str, sheet: Path | None
     p, m = icp(gen @ init[:3, :3].T + init[:3, 3], gt, tree)
     cands = [("shape", np.array(s["transform"]), s["chamfer_pct"] / 100 * diag),
              ("frame", m @ init, chamfer(p, gt, tree)[0])]
+    _ALIGN[key] = cands
+    return cands
+
+
+def texture_score(asset: str, obj_dir: Path, truth_view: str, sheet: Path | None = None,
+                  tex: np.ndarray | None = None) -> dict:
+    """`tex`: score this base colour image (sRGB 0-1, same UV layout) instead of the asset's own (R2 bake-off)."""
+    obj_dir = Path(obj_dir)
+    info = json.loads((obj_dir / "ai_render.json").read_text(encoding="utf-8"))
+    views = info["gt_views"]
+    V, F, UV, own = load_textured(asset)
+    tex = own if tex is None else np.asarray(tex, np.float32)
+    cands = align(asset, obj_dir)
     best_d = min(c[2] for c in cands)
     picked = None
     for name, T, d in cands:
