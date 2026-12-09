@@ -16,7 +16,10 @@ UVs from the uv stage. The shape models give no colour, so the colour comes from
    Empty atlas space takes the nearest chart colour, so filtering doesn't bleed into seams.
 4. *De-light (soft).* The light baked into the photos is modelled as ambient + one direction (order-1
    spherical harmonics, robust fit, so colour patches count as outliers) times half the bake's AO, and divided
-   out. A texel is never brightened more than ~3×.
+   out. A texel is never brightened more than ~3×. "Fully lit" is the light's 90th percentile over the seen
+   texels, not its brightest direction (R3, `light_ref`): with the peak, objects whose pictures were already
+   bright came out pale (AI alarm clock 0.17 → 0.29). AI 4 views 0.135 → 0.132 at the truth view, 0.142 → 0.133
+   over 8 turns; regression photos (B) albedo 0.109 → 0.108.
 5. *Roughness, metal.* The base colour is split into parts by colour (`regions.py`: Lab k-means, close
    colours merged, parts under 3 % dropped, smoothed over the surface; `regions.png`). Each part takes a
    preset from `region_presets` (plastic, painted, metal, wood, ceramic, stone, fabric, rubber, organic),
