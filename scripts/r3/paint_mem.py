@@ -6,6 +6,9 @@ from a clean card).
   settings: base           as the app runs it (fp32, model CPU offload)
             vae            + VAE slicing (decode the six views one at a time)
             vae_attn       + VAE slicing + attention slicing
+            tile           + VAE slicing + VAE tiling
+            seq            sequential CPU offload (layer by layer) instead of model offload
+            probe          base, recording the peak before the VAE decode
             cap            base, but the card capped at 95 % of its memory so an overflow raises instead of
                            spilling into shared system memory (Windows' sysmem fallback)
 Appends a row to D:/i23d_out/r3/paint_mem.json.
@@ -41,15 +44,31 @@ def main() -> int:
     free0, _ = torch.cuda.mem_get_info()
     if a.setting == "cap":
         torch.cuda.set_per_process_memory_fraction(0.95 * free0 / total)
+    if a.setting == "seq":  # weights streamed to the card layer by layer, not model by model
+        import diffusers
+
+        diffusers.DiffusionPipeline.enable_model_cpu_offload = diffusers.DiffusionPipeline.enable_sequential_cpu_offload
     p = Painter()
     t0 = time.perf_counter()
     p._load_paint()
     load_s = time.perf_counter() - t0
     if a.setting in ("vae", "vae_attn"):
         p.pipe.vae.enable_slicing()
+    if a.setting == "tile":  # decode each view in tiles (VAE mid-block attention over a whole view is the big one)
+        p.pipe.vae.enable_slicing()
+        p.pipe.vae.enable_tiling()
+    if a.setting == "probe":  # peak memory before and after the VAE decode
+        dec = p.pipe.vae.decode
+
+        def probe_decode(*args, **kw):
+            row["peak_before_vae_gb"] = round(torch.cuda.max_memory_allocated() / 2 ** 30, 2)
+            return dec(*args, **kw)
+
+        p.pipe.vae.decode = probe_decode
     if a.setting == "vae_attn":
         p.pipe.enable_attention_slicing()
-    row = {"asset": a.asset, "setting": a.setting, "load_s": round(load_s, 1), "card_gb": round(total / 2 ** 30, 2),
+    row: dict = {}
+    row |= {"asset": a.asset, "setting": a.setting, "load_s": round(load_s, 1), "card_gb": round(total / 2 ** 30, 2),
            "free_before_gb": round(free0 / 2 ** 30, 2)}
     try:
         _, _, info = paint_texture(tin, p)

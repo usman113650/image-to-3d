@@ -50,7 +50,7 @@ roughness is guessed from photos; presets instead.
 |-|-|-|
 | 2–4 images | `project` (above), soft de-light | nothing tried beat it on AI views; de-light helps there |
 | 1 image | `mirror`: project the one image; unseen texels copy their mirror image across the left-right and front-back planes where the shape is symmetric, then the nearest seen colour; **no de-light** | de-light must guess the light on sides it can't see and brightens them |
-| optional | `paint`: Hunyuan3D-Paint v2.0 turbo draws 6 views from the front image; the image wins where it sees well | cleanest result, but slow and uses the whole 8 GB card |
+| optional | `paint`: Hunyuan3D-Paint v2.0 turbo draws 6 views from the front image; the image wins where it sees well | cleanest result; ~1 min and 5 GB of the card |
 
 Bake-off (`scripts/r2/`, R0 AI-like set, 35 objects; colour error of the base colour against the true albedo
 from the input's camera / over 8 turns, sRGB 0–1; the lit input itself is 0.127 from the truth with 4 views):
@@ -60,8 +60,11 @@ from the input's camera / over 8 turns, sRGB 0–1; the lit input itself is 0.12
 | 1 image | 0.163 / 0.189 | **0.128 / 0.132** | – | drill: 0.079 / 0.082 (v1 0.204) |
 | 4 views | **0.135 / 0.142** | 0.141 / 0.158 | 0.130 / 0.140 | 0.160 / 0.156 (v1 0.194 / 0.174) |
 
-Paint mutes colours and loses colours only side views show; its time was 70 s on one object and 650 s on
-another (unverified: likely the 8 GB card spilling into shared memory). Fallbacks: `project`, then `flat`.
+Paint mutes colours and loses colours only side views show. Its UNet is two 3.5 GB networks (one reads the
+image, one paints); on the card together they peaked at 8.1 GB, over the ~7 GB Windows leaves free, and the
+driver spilled into system memory (550-650 s). Now only one is on the card at a time and the image is read once,
+not every step: drill 552 s → 42-62 s, peak 4.9 GB, the same six views pixel for pixel. Fallbacks: `project`,
+then `flat`.
 
 **Gate.** `colour_err` ≤ 0.05: the projected colour, re-rendered from each photo's fitted camera, against
 the photo (mean absolute difference, sRGB 0–1, averaged over the photos). It checks alignment, blur and
