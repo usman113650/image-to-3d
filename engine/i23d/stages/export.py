@@ -2,7 +2,7 @@
 
 Files (basename "asset"; one set per format asked for: glb, fbx, obj):
   asset.<fmt>             LOD0 with its PBR material. .glb and .fbx carry the triangles the maps were baked on,
-                          with the bake's vertex normals (so tangents match the bake); .obj carries the quads
+                          with the bake's vertex normals and MikkTSpace tangents (mikk.py, as the bake); .obj carries the quads
                           (editable) with the same normals.
   asset_LOD<k>.<fmt>      the lods stage's LODs, same material (in .glb/.fbx, LOD2+ embed the textures at half
                           size per step, since they are shown smaller).
@@ -18,8 +18,7 @@ written: size and position (largest corner difference, % of the diagonal), polyg
 normals against the written ones), UVs (total UV area), and that each material input has its texture.
 `reimport_ok` is 1 when every file passes. Renders of the re-imported files make the review sheet.
 
-Fallback rung (R1): blender=false writes .glb and .obj without Blender: no .fbx, no stored tangents (engines
-compute MikkTSpace ones, which is what the bake used), and the check reads each file back with trimesh
+Fallback rung (R1): blender=false writes .glb and .obj without Blender: no .fbx, and the check reads each file back with trimesh
 (triangle count and bounding box) instead of Blender; the validator runs only if Node.js is there.
 """
 from __future__ import annotations
@@ -34,7 +33,7 @@ from scipy.spatial import cKDTree
 
 from .. import blender as BL
 from .. import gltf as G
-from .. import gltfcheck
+from .. import gltfcheck, mikk
 from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 from .collision import load_hulls
 
@@ -50,7 +49,7 @@ class ExportParams(Params):
     check: bool = True  # validate the .glb files and re-import every file in Blender
     render: bool = True  # render the re-imported files for the review sheet
     lod_texture_halving: bool = True  # LOD2+ in .glb/.fbx embed textures at 1/2, 1/4, ... size (min 256 px)
-    blender: bool = True  # False: the no-Blender fallback (no .fbx, no stored tangents, trimesh re-read)
+    blender: bool = True  # False: the no-Blender fallback (no .fbx, trimesh re-read)
     # checks
     max_offset_pct: float = 0.1  # size/position: largest bounding-box corner difference, % of the diagonal
     min_normal_dot: float = 0.98  # 1st percentile of corner normal . written normal
@@ -264,7 +263,7 @@ def reread(path: Path, fmt: str, pieces: list, p: ExportParams) -> dict:
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 13  # 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
+    version = 14  # 14: tangents from mikk.py, not Blender (R4); 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
@@ -279,13 +278,13 @@ class Export(Stage):
             if f not in FORMATS:
                 raise StageError(f"unknown format {f!r}", "use glb, fbx or obj")
         if p.blender and BL.find_blender() is None:
-            raise StageError("Blender isn't installed (it writes .fbx and the tangents, and re-imports the files)",
+            raise StageError("Blender isn't installed (it writes .fbx and re-imports the files)",
                              "install Blender 4.5 LTS, or set I23D_BLENDER to its exe")
         warns = []
         if not p.blender:
             fmts = [f for f in fmts if f != "fbx"] or ["glb"]
             warns.append(Warn("fallback_no_blender_export", "written without Blender: " + ", ".join(fmts) +
-                              " only (no .fbx), tangents left to the engine, files re-read with trimesh",
+                              " only (no .fbx), files re-read with trimesh",
                               "retry the export once Blender works for .fbx and the full check"))
         uvs, bake, mats = ctx.input("uv"), ctx.input("bake"), ctx.input("materials")
         lods, coll = ctx.input("lods"), ctx.input("collision")
@@ -328,7 +327,7 @@ class Export(Stage):
         written = []  # (file, format, [pieces as written], textured)
         ctx.progress(0.05, "writing files")
         if "glb" in fmts:
-            tangents = self._tangents(levels, work) if p.blender else {k: None for k, _ in levels}
+            tangents = self._tangents(levels, work)
             for k, pc in levels:
                 name = fname(k, "glb")
                 t = tex_for(k)
@@ -478,16 +477,15 @@ class Export(Stage):
                            preview="export_preview.png" if p.render else None)
 
     def _tangents(self, levels, work):
-        """MikkTSpace tangents per corner for each level, from Blender (blender/tangents.py)."""
-        jobs = []
+        """MikkTSpace tangents per corner for each level (mikk.py, the same code the bake used), from the
+        vertex normals written to the file. The inputs and results stay in work/ for a cross-check."""
+        out = {}
         for k, pc in levels:
+            tri = pc.tris()
+            out[k] = mikk.tangents(pc.verts, tri, np.asarray(pc.uv).reshape(-1, 3, 2), pc.normals)
             pc.save(work / f"tan_in_{k}.npz")
-            jobs.append({"mesh": str(work / f"tan_in_{k}.npz"), "out": str(work / f"tan_{k}.npy")})
-        try:
-            BL.run("tangents.py", {"meshes": jobs}, work / "tangents")
-        except BL.BlenderError as e:
-            raise StageError(str(e), "see work/tangents/tangents_log.txt in the stage folder") from None
-        return {k: np.load(work / f"tan_{k}.npy") for k, _ in levels}
+            np.save(work / f"tan_{k}.npy", out[k])
+        return out
 
     def _textures(self, ctx, bake, mats, b):
         out = {}

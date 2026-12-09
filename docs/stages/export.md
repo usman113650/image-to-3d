@@ -6,7 +6,7 @@
 (OpenGL, +Y up), orm (occlusion R, roughness G, metal B), and roughness, metallic, ao on their own.
 
 * `.glb`: our own writer (`engine/i23d/gltf.py`), the baked triangles with the bake's normals and MikkTSpace
-  tangents from Blender (so every viewer reads the normal map as baked), textures embedded.
+  tangents (`mikk.py`, the code the bake used, so every viewer reads the normal map as baked), textures embedded.
 * `.fbx`: written by Blender (`blender/fbx.py`), same triangles, normals as custom normals, textures embedded,
   -Z forward / Y up with unit scaling.
 * `.obj` + `.mtl`: LOD0 as the editable quads, with normals; LODs as triangles; `map_Kd/Pr/Pm/Bump`.
@@ -34,4 +34,4 @@ otherwise), so a `.obj` looks wrong in Blender until those nodes are set to Non-
 failure. Only Blender was tested as the importer; Unity, Unreal and Godot are not checked yet. LODs are
 separate files; engines that want one file with LOD groups need a combined export (not built).
 
-**Fallbacks (R1).** If the stage fails it runs again on its next rung: .glb and .obj without Blender: no .fbx, tangents left to the engine (MikkTSpace, as the bake used), files read back with trimesh, validator only if Node.js is there. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: .glb and .obj without Blender: no .fbx, files read back with trimesh, validator only if Node.js is there. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

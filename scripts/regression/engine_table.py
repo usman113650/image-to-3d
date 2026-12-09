@@ -100,7 +100,8 @@ def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
     if "lods" in stages:
         lo = stages["lods"]
         row.update({"lod_tris": [lo["lod0_tris"]] + [lo[f"lod{k}_tris"] for k in range(1, lo["lods"] + 1)],
-                    "lod_err_ratio": lo["err_ratio"]})
+                    "lod_err_ratio": lo["err_ratio"], "lod_dir": dirs["lods"],
+                    "lod_p99_pct": [lo.get(f"lod{k}_p99_pct") for k in range(1, lo["lods"] + 1)]})
     if "collision" in stages:
         c = stages["collision"]
         row.update({"coll_hulls": c["hulls"], "coll_covered": c["covered_pct"], "coll_excess": c["excess_pct"],
