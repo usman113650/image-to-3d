@@ -100,6 +100,13 @@ def main() -> int:
                             img = np.asarray(Image.fromarray((img * 255).astype(np.uint8)).resize(
                                 (tin.res, tin.res), Image.LANCZOS), np.float32) / 255
                         info = {}
+                    elif m.startswith("lab:"):  # an R3 texlab variant, e.g. lab:proj_dl90
+                        sys.path.insert(0, str(REPO / "scripts" / "r3"))
+                        from texlab import make as lab_make
+
+                        img, info = lab_make(m[4:], tin)
+                        Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)).save(
+                            od / f"{m[4:]}.png")
                     else:
                         t0 = time.perf_counter()
                         img, info = make(m, tin, get_painter if m in GPU else None, od)

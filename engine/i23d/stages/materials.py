@@ -51,6 +51,7 @@ class MaterialsParams(Params):
     spec_k: float = 2.0  # how hard view-dependent highlights are turned down (0 = off)
     delight: Literal["off", "soft", "full"] = "soft"  # soft: light = ambient + one direction; full: order 2
     ao_strength: float = 0.5  # how much of the bake's AO is divided out of the colour (0-1)
+    light_ref: float | None = 90.0  # the light's percentile (over seen texels) that counts as "fully lit"; None: peak
     # Roughness and metal can't be read from a few photos (on the regression set, how much a texel's brightness
     # changes between photos says nothing about its true roughness), so they come from a preset for the whole
     # object, or from the two numbers below when preset is None.
@@ -69,7 +70,7 @@ class MaterialsParams(Params):
 class Materials(Stage):
     id = "materials"
     title = "Colour and PBR textures"
-    version = 3
+    version = 4
     Params = MaterialsParams
     needs = ("prepare", "retopo", "bake")
     gates = {"colour_err": ("<=", 0.05)}
@@ -139,7 +140,7 @@ class Materials(Stage):
         ao = TX.bilinear(ao_img[..., None], _texel_xy(atlas))[:, 0] if ao_img is not None else np.ones(atlas.n)
         if delight != "off":
             alb, light, coef = TX.delight(col, atlas.nrm, ao, np.where(seen, np.minimum(tot, 1.0), 0),
-                                          p.ao_strength, order=1 if delight == "soft" else 2)
+                                          p.ao_strength, order=1 if delight == "soft" else 2, ref_q=p.light_ref)
         else:
             alb, light, coef = col, np.ones(atlas.n), np.zeros(1)
 

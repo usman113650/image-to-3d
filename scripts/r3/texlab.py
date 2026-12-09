@@ -8,7 +8,8 @@ stage_dirs), builds the base colour with the variant and scores it with scripts/
 view. A variant is a base name plus options joined by "_":
   mir    hero + left-right and front-back mirror, no de-light (R2 default for one image)
   lr     hero + left-right mirror only, no de-light
-  proj   v1 projection of every image + soft de-light (R2 default for 2-4 images)
+  proj   v1 projection of every image (R2 default for 2-4 images, with option dl)
+  warp   R2 T2: the other views warped onto the hero by optical flow, hero first
   options: nf<p> normal-aware fill power p; c<nn> grazing cut-off cos 0.nn; dl de-light soft
 Writes rows.json (resumable) and table.md; also each texture and sheet under <out>/<asset>/.
 """
@@ -46,6 +47,9 @@ def parse(v: str) -> tuple[str, dict]:
             o["min_cos"] = float("0." + x[1:])
         elif x == "dl":
             o["delight"] = "soft"
+        elif x.startswith("dl"):  # dlm: light scaled to mean 1 over seen texels; dl<nn>: to its nn-th percentile
+            o["delight"] = "soft"
+            o["light_ref"] = x[2:]
     return base, o
 
 
@@ -57,11 +61,65 @@ def make(v: str, tin):
     t0 = time.perf_counter()
     if base in ("mir", "lr"):
         col, w, info = hero_only(tin, front_back=base == "mir", min_cos=o["min_cos"], nrm_power=o["nrm_power"])
-        out, _ = finish(tin, col, w, o["delight"])
+    elif base == "proj":
+        from i23d import texture as TX
+
+        a = tin.atlas
+        cams = tin.camera(list(tin.views))
+        cols, wgts = zip(*[TX.view_samples(a, cams[v], tin.views[v], tin.V, tin.tris) for v in tin.views])
+        info = disagreement(list(cols), list(wgts))
+        col, w, _ = TX.blend(list(cols), list(wgts), False, 2.0)
+        col = TX.fill_unseen(a, col, w > 1e-3)
+    elif base == "warp":
+        from i23d.texturing.warp import warped_multiview
+
+        col, w, info = warped_multiview(tin)
     else:
         raise ValueError(v)
+    if o.get("light_ref"):
+        out = finish_ref(tin, col, w, o["light_ref"], info)
+    else:
+        out, _ = finish(tin, col, w, o["delight"])
     info["seconds"] = round(time.perf_counter() - t0, 1)
     return out, info
+
+
+def finish_ref(tin, col, w, ref: str, info: dict):
+    """Soft de-light with the light scaled to a reference other than its brightest direction: 'm' its weighted
+    mean over the seen texels (shading is taken out, overall exposure kept), '<nn>' its nn-th percentile."""
+    from i23d import texture as TX
+    from i23d.texturing import texel_ao
+
+    a = tin.atlas
+    ws = np.minimum(w, 1.0)
+    _, light, _ = TX.delight(col, a.nrm, texel_ao(tin), ws, 0.5, order=1)
+    seen = ws > 0.1
+    ls = light[seen] if seen.any() else light
+    k = float(np.average(ls, weights=ws[seen]) if ref == "m" and seen.any() else
+              np.mean(ls) if ref == "m" else np.percentile(ls, float(ref)))
+    info["light_ref"] = round(k, 3)
+    info["light_mean"] = round(float(np.mean(ls)), 3)
+    alb = col / np.maximum(light / k, 0.35)[:, None]
+    return TX.dilate(a.image(TX.linear_to_srgb(alb)), a.mask)
+
+
+def disagreement(cols, wgts) -> dict:
+    """How much the views disagree on brightness where two see a texel well: median |log luminance ratio| of
+    the two strongest views per texel. One light over all photos gives small values; AI views, each lit its
+    own way, larger ones (does de-light make sense?)."""
+    Y = np.array([0.2126, 0.7152, 0.0722], np.float32)
+    L = np.log(np.maximum(np.stack(cols) @ Y, 1e-3))
+    W = np.stack(wgts)
+    if len(W) < 2:
+        return {"view_dis": None}
+    o = np.argsort(-W, 0)
+    i0, i1 = o[0], o[1]
+    n = np.arange(W.shape[1])
+    ok = W[i1, n] > 0.15
+    if ok.sum() < 200:
+        return {"view_dis": None}
+    r = np.abs(L[i0, n] - L[i1, n])[ok]
+    return {"view_dis": round(float(np.median(r)), 4), "view_dis_n": int(ok.sum())}
 
 
 def main() -> int:
