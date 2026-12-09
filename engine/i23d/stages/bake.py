@@ -1,27 +1,32 @@
-"""bake: carry the high-poly's surface detail onto the quad mesh as texture maps, with Cycles in Blender.
+"""bake: carry the high-poly's surface detail onto the quad mesh as texture maps, by ray casting (raybake.py,
+Embree on the CPU). No Blender.
 
-Maps: tangent-space normal (OpenGL / glTF convention) and ambient occlusion. Colour, roughness and metal come
-with the materials stage (M6). The quads are split into triangles here, once, so the normal map is baked on
-exactly the triangles that are exported (a different split would bend the shading).
+Maps: tangent-space normal (OpenGL / glTF convention, MikkTSpace tangents) and ambient occlusion. Colour,
+roughness and metal come with the materials stage. The quads are split into triangles here, once, so the
+normal map is baked on exactly the triangles that are exported (a different split would bend the shading);
+their vertex normals and tangents are saved (low_normals.npy, low_tangents.npy) for the export.
 
-Check: the high-poly, the low-poly, and the low-poly with the normal map are rendered from the same cameras
-under the same light. `shading_err` is the mean grey-level difference between the low-poly-with-map and the
-high-poly renders (% of full white), `shading_err_nomap` the same without the map; the map must close part
-of that gap.
+Check: the high-poly, the low-poly, and the low-poly with the normal map are rendered as grey clay from the same
+cameras under the same light, with our own rasterizer, the map applied as a glTF viewer applies it.
+`shading_err` is the mean grey-level difference between the low-poly-with-map and the high-poly renders (% of
+full white), `shading_err_nomap` the same without the map; the map must close part of that gap.
 
-Fallback rungs (R1): Cycles on the CPU; then method "flat", no Blender: a flat normal map and a white AO map
-(the asset keeps its shape and colour but loses the high-poly's fine detail), and no render check.
+Fallback rung (R1): method "flat": a flat normal map and a white AO map (the asset keeps its shape and colour but
+loses the high-poly's fine detail), and no render check.
 """
 from __future__ import annotations
 
+import time
 from typing import Literal
 
 import numpy as np
 import trimesh
 
-from .. import blender as BL
-from .. import uvq
-from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
+from .. import mikk, uvq
+from .. import raybake as RB
+from ..meshio import load_mesh
+from ..mikk import vertex_normals
+from ..stage import Params, Rung, Stage, StageResult, Warn
 
 VIEWS = [[35, 20], [215, 20], [125, 60]]
 
@@ -29,11 +34,10 @@ VIEWS = [[35, 20], [215, 20], [125, 60]]
 class BakeParams(Params):
     maps: tuple[Literal["normal", "ao"], ...] = ("normal", "ao")
     ao_samples: int = 64
-    normal_samples: int = 4  # anti-aliasing of the normal bake
+    normal_ss: int = 2  # normal map: normal_ss x normal_ss rays per texel (anti-aliasing)
     extrusion_k: float = 2.0  # rays start this many times the 99th-percentile low/high distance outside
-    device: Literal["auto", "cpu"] = "auto"
     view_res: int = 384
-    method: Literal["cycles", "flat"] = "cycles"  # flat: no bake (the no-Blender fallback)
+    method: Literal["rays", "flat"] = "rays"  # flat: no bake (the last-resort fallback)
 
 
 # A pixel counts in the shading comparison only where both renders see the same surface: depths within this
@@ -68,74 +72,107 @@ def _grey(path):
     return a[..., :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32), a[..., 3] > 0.5
 
 
+def check_renders(d, high_V, high_F, V, T, N, tan, uv, normal_png, view_res: int = 384) -> None:
+    """Render the high-poly, the low-poly, and the low-poly with the normal map from VIEWS into d
+    (render_<i>_{high,low,lowmap}.png, depth_<i>_{high,low}.npy)."""
+    from PIL import Image
+
+    hN = vertex_normals(high_V, high_F)
+    lo, hi = high_V.min(0), high_V.max(0)
+    centre, radius = (lo + hi) / 2, float(np.linalg.norm(hi - lo)) / 2
+    nmap = np.asarray(Image.open(normal_png).convert("RGB"))
+    for i, (az, el) in enumerate(VIEWS):
+        v = RB.View(centre, radius, az, el, view_res)
+        for tag, args in (("high", (high_V, high_F, hN)), ("low", (V, T, N)),
+                          ("lowmap", (V, T, N, tan, uv, nmap))):
+            rgba, depth = RB.render(v, *args)
+            Image.fromarray(rgba).save(d / f"render_{i}_{tag}.png")
+            if tag != "lowmap":
+                np.save(d / f"depth_{i}_{tag}.npy", depth)
+
+
+def compare(d, V) -> dict:
+    """The bake check's numbers from the renders in d."""
+    errs, errs0, errs_all, same = [], [], [], []
+    diag = float(np.linalg.norm(V.max(0) - V.min(0)))
+    for i in range(len(VIEWS)):
+        gh, mh = _grey(d / f"render_{i}_high.png")
+        gl, ml = _grey(d / f"render_{i}_low.png")
+        gm, _ = _grey(d / f"render_{i}_lowmap.png")
+        m = mh & ml
+        errs_all.append(float(np.abs(gm - gh)[m].mean()))
+        m = _same_surface(d, i, m, SAME_SURFACE_PCT / 100 * diag)
+        same.append(float(m.sum()) / max(float((mh | ml).sum()), 1.0))
+        errs.append(float(np.abs(gm - gh)[m].mean()))
+        errs0.append(float(np.abs(gl - gh)[m].mean()))
+    err, err0 = 100 * float(np.mean(errs)), 100 * float(np.mean(errs0))
+    return {"shading_err": round(err, 2), "shading_err_nomap": round(err0, 2),
+            "shading_err_all_px": round(100 * float(np.mean(errs_all)), 2),
+            "same_surface_share": round(float(np.mean(same)), 3),
+            "gap_closed_pct": round(100 * (1 - err / max(err0, 1e-9)), 1), "map_ok": int(err <= err0 + 0.25)}
+
+
 class Bake(Stage):
     id = "bake"
     title = "Bake maps"
-    version = 2  # 2: shading compared only where both renders see the same surface (M10)
+    version = 4  # 4/3: own ray caster (Embree) and render check, no Blender (R4); 2: same-surface mask (M10)
     Params = BakeParams
     needs = ("retopo", "uv")
     # The map must not make the shading worse (on a low-poly that already matches, it can't make it better),
     # and what is left of the difference must be small.
     gates = {"map_ok": ("==", 1), "shading_err": ("<=", 3.0)}
-    rungs = (Rung("bake on the CPU", {"device": "cpu"}), Rung("flat maps, no Blender", {"method": "flat"}))
+    rungs = (Rung("flat maps", {"method": "flat"}),)
 
     def run(self, ctx, p: BakeParams) -> StageResult:
-        if p.method == "cycles" and BL.find_blender() is None:
-            raise StageError("Blender isn't installed", "install Blender 4.5 LTS, or set I23D_BLENDER to its exe")
+        from PIL import Image
+
         rt, uvs = ctx.input("retopo"), ctx.input("uv")
-        V, F, uv = BL.load_mesh(uvs.path("uvmesh"))
+        V, F, uv = load_mesh(uvs.path("uvmesh"))
         tv, tc, _ = uvq.split(F, uv, V)
         np.savez(ctx.dir / "low.npz", verts=V, sizes=np.full(len(tv), 3, np.int32),
                  corners=tv.ravel().astype(np.int32), uv=uv[tc.ravel()])
         np.save(ctx.dir / "tri_uv_corners.npy", tc)
         if p.method == "flat":
             return _flat(ctx, p, V, tv, int(uvs.data["res"]))
+        t0 = time.perf_counter()
         hp = trimesh.load(str(rt.path("highpoly")), force="mesh", process=False)
-        np.savez(ctx.dir / "high.npz", verts=np.asarray(hp.vertices, np.float32),
-                 sizes=np.full(len(hp.faces), 3, np.int32), corners=np.asarray(hp.faces, np.int32).ravel())
+        hV, hF = np.asarray(hp.vertices, np.float64), np.asarray(hp.faces, np.int64)
         diag = float(np.linalg.norm(hp.bounds[1] - hp.bounds[0]))
         p99 = rt.result.metrics.get("dist_p99_pct", 0.5) / 100 * diag
         extrusion = max(p.extrusion_k * p99, 0.002 * diag)
         res, margin = int(uvs.data["res"]), int(uvs.data["margin_px"])
-        ctx.progress(0.1, f"baking {', '.join(p.maps)} at {res} px (Blender, Cycles)")
-        try:
-            r = BL.run("bake.py", {"low": str(ctx.dir / "low.npz"), "high": str(ctx.dir / "high.npz"),
-                                   "res": res, "margin": max(4, 2 * margin), "extrusion": extrusion,
-                                   "max_ray": 2 * extrusion, "maps": list(p.maps), "out_dir": str(ctx.dir),
-                                   "samples": {"normal": p.normal_samples, "ao": p.ao_samples},
-                                   "device": p.device, "views": VIEWS, "view_res": p.view_res},
-                       ctx.dir / "blender")
-        except BL.BlenderError as e:
-            raise StageError(str(e), "see blender/bake_log.txt in the stage folder") from None
-        (ctx.dir / "high.npz").unlink()  # a copy of the retopo stage's high-poly; no need to keep it
-        ctx.progress(0.9, "comparing renders")
-        errs, errs0, errs_all, same = [], [], [], []
-        diag = float(np.linalg.norm(V.max(0) - V.min(0)))
-        for i in range(len(VIEWS)):
-            gh, mh = _grey(ctx.dir / f"render_{i}_high.png")
-            gl, ml = _grey(ctx.dir / f"render_{i}_low.png")
-            gm, _ = _grey(ctx.dir / f"render_{i}_lowmap.png")
-            m = mh & ml
-            errs_all.append(float(np.abs(gm - gh)[m].mean()))
-            m = _same_surface(ctx.dir, i, m, SAME_SURFACE_PCT / 100 * diag)
-            same.append(float(m.sum()) / max(float((mh | ml).sum()), 1.0))
-            errs.append(float(np.abs(gm - gh)[m].mean()))
-            errs0.append(float(np.abs(gl - gh)[m].mean()))
-        err, err0 = 100 * float(np.mean(errs)), 100 * float(np.mean(errs0))
-        _preview(ctx.dir, len(VIEWS))
-        metrics = {"res": res, "shading_err": round(err, 2), "shading_err_nomap": round(err0, 2),
-                   "shading_err_all_px": round(100 * float(np.mean(errs_all)), 2),
-                   "same_surface_share": round(float(np.mean(same)), 3),
-                   "gap_closed_pct": round(100 * (1 - err / max(err0, 1e-9)), 1), "map_ok": int(err <= err0 + 0.25),
-                   "extrusion_mm": round(1000 * extrusion, 2), "device": r.get("device"),
-                   **{k: v for k, v in r.items() if k.endswith("_s")}}
+        # the vertex normals and MikkTSpace tangents of the exported triangles: the export must carry exactly these
+        N = vertex_normals(V, tv)
+        tuv = uv[tc]
+        tan = mikk.tangents(V, tv, tuv, N)
+        np.save(ctx.dir / "low_normals.npy", N.astype(np.float32))
+        np.save(ctx.dir / "low_tangents.npy", tan)
+        load_s = round(time.perf_counter() - t0, 2)
+        ctx.progress(0.1, f"baking {', '.join(p.maps)} at {res} px (ray casting)")
+        r = RB.bake(V, tv, tuv, N, tan, hV, hF, res, max(4, 2 * margin), extrusion, 2 * extrusion, p.maps,
+                    normal_ss=p.normal_ss, ao_samples=p.ao_samples)
+        for m in p.maps:
+            Image.fromarray(r[m]).save(ctx.dir / f"{m}.png", optimize=False)
+        ctx.progress(0.8, "comparing renders")
+        t = time.perf_counter()
+        if "normal" in p.maps:
+            check_renders(ctx.dir, hV, hF, V, tv, N, tan, tuv, ctx.dir / "normal.png", p.view_res)
+            metrics = compare(ctx.dir, V)
+            _preview(ctx.dir, len(VIEWS))
+        else:
+            metrics = {}
+        st = r["stats"]
+        metrics.update({"res": res, "extrusion_mm": round(1000 * extrusion, 2), "device": "CPU (Embree)",
+                        "load_s": load_s, "bake_normal_s": st.get("normal_s"), "bake_ao_s": st.get("ao_s"),
+                        "render_s": round(time.perf_counter() - t, 2), "rays_m": st["rays_m"],
+                        "normal_miss_pct": st.get("normal_miss_pct")})
         warns = []
-        if not str(r.get("device", "")).startswith(("CUDA", "OPTIX")):
-            warns.append(Warn("cpu_bake", f"baked on the CPU ({r.get('device')}), which is slow",
-                              "check that Blender sees the GPU (Preferences > System > Cycles)"))
+        if (st.get("normal_miss_pct") or 0) > 5:
+            warns.append(Warn("bake_misses", f"{st['normal_miss_pct']} % of the normal map's rays found no high-poly "
+                              "surface; those texels are flat", "raise extrusion_k"))
         files = {m: f"{m}.png" for m in p.maps}
         files["low_tris"] = "low.npz"
-        return StageResult(files=files, data={"extrusion_m": extrusion, "blender": r}, metrics=metrics,
+        return StageResult(files=files, data={"extrusion_m": extrusion, "bake": st}, metrics=metrics,
                            warnings=warns, preview="bake_preview.png")
 
 
@@ -162,7 +199,7 @@ def _flat(ctx, p: BakeParams, V, tv, res: int) -> StageResult:
         sheet.paste(Image.open(ctx.dir / f"{m}.png").convert("RGB").resize((320, 320)), (320 * j, 0))
     sheet.save(ctx.dir / "bake_preview.png")
     warn = Warn("fallback_flat_maps", "nothing was baked: the normal map is flat and the AO white, so the high-poly's "
-                "fine detail is missing", "retry the bake once Blender works")
+                "fine detail is missing", "retry the bake")
     return StageResult(files=files, data={"method": "flat"}, metrics={"res": res, "method": "flat"},
                        warnings=[warn], preview="bake_preview.png")
 

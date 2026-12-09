@@ -71,20 +71,4 @@ def run(script: str, job: dict, work: Path, timeout: int = TIMEOUT_S) -> dict:
     return json.loads(res.read_text(encoding="utf-8"))
 
 
-# ---------------------------------------------------------------- mesh exchange
-
-def save_mesh(path: Path, verts: np.ndarray, faces: list[list[int]], uv: np.ndarray | None = None) -> None:
-    sizes = np.asarray([len(f) for f in faces], np.int32)
-    corners = np.asarray([i for f in faces for i in f], np.int32)
-    arrays = {"verts": np.asarray(verts, np.float64), "sizes": sizes, "corners": corners}
-    if uv is not None:
-        arrays["uv"] = np.asarray(uv, np.float64).reshape(-1, 2)
-    np.savez(path, **arrays)
-
-
-def load_mesh(path: Path) -> tuple[np.ndarray, list[list[int]], np.ndarray | None]:
-    d = np.load(path)
-    sizes, corners = d["sizes"], d["corners"]
-    starts = np.concatenate([[0], np.cumsum(sizes)[:-1]])
-    faces = [corners[s:s + n].tolist() for s, n in zip(starts, sizes)]
-    return d["verts"], faces, (d["uv"] if "uv" in d.files else None)
+from ..meshio import load_mesh, save_mesh  # noqa: E402,F401  (kept here for the stages that still use them)

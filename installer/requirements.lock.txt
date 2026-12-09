@@ -12,6 +12,7 @@ dataclasses-json==0.6.7
 deprecated==3.0.1
 diffusers==0.35.2
 einops==0.8.2
+embreex==4.4.0.post1
 fastapi==0.165.1
 filelock==4.2.4
 flatbuffers==25.12.19

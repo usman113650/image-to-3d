@@ -94,7 +94,7 @@ if (-not $torchOk) {
 
 # 4. The app's packages (exact versions from the tested env)
 if (Test-Path $Py) {
-    $pk = Probe "import fastapi, uvicorn, diffusers, transformers, trimesh, coacd, rembg, pymeshlab; print('ok')"
+    $pk = Probe "import fastapi, uvicorn, diffusers, transformers, trimesh, coacd, rembg, pymeshlab, embreex; print('ok')"
     Say ($pk -eq "ok") "App packages" ""
     if ($pk -ne "ok") {
         $missing += "packages"
