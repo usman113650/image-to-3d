@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 
 from .. import texture as TX
-from ..project import Camera, fit_cameras, scaled
+from ..project import Camera, fit_cameras, fit_kw, scaled
 
 
 @dataclass
@@ -46,7 +46,7 @@ class TexInput:
         todo = [v for v in views if v not in self.cams]
         if todo:
             masks = {v: _mask(self.views[v], fit_res) for v in todo}
-            got = fit_cameras(np.asarray(self.QV), self.QF, masks)
+            got = fit_cameras(np.asarray(self.QV), self.QF, masks, **fit_kw(len(self.views)))
             for v in todo:
                 self.cams[v] = scaled(got[v], self.views[v].shape[0] / fit_res)
         return {v: self.cams[v] for v in views}

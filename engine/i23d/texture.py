@@ -123,19 +123,25 @@ def blend(cols: list[np.ndarray], wgts: list[np.ndarray], level: bool = True, sp
     return col, tot, gains
 
 
-def fill_unseen(atlas: Atlas, col: np.ndarray, seen: np.ndarray, k: int = 8) -> np.ndarray:
+def fill_unseen(atlas: Atlas, col: np.ndarray, seen: np.ndarray, k: int = 8, nrm_power: float = 0.0) -> np.ndarray:
     """Texels no photo saw (the underside, deep cavities) take the colour of the nearest seen surface in 3-D,
-    averaged over a few neighbours so the fill isn't speckled."""
+    averaged over a few neighbours so the fill isn't speckled. `nrm_power` > 0: neighbours whose surface faces
+    the same way count more (weight x max(n.n', 0.05)^p over 4k candidates), so a fill doesn't carry a face's
+    colour round a sharp edge onto the side next to it."""
     if seen.all() or not seen.any():
         return col
     out = col.copy()
     src = np.nonzero(seen)[0]
     src = src[:: max(1, len(src) // 200_000)]  # plenty for a fill; far queries into a huge tree are slow
     tree = cKDTree(atlas.pos[src])
-    d, i = tree.query(atlas.pos[~seen], k=min(k, len(src)), workers=-1)
+    kk = min(k * 4 if nrm_power > 0 else k, len(src))
+    d, i = tree.query(atlas.pos[~seen], k=kk, workers=-1)
     if i.ndim == 1:
         i, d = i[:, None], d[:, None]
     w = 1.0 / np.maximum(d, 1e-6)
+    if nrm_power > 0:
+        dots = np.einsum("nkc,nc->nk", atlas.nrm[src][i], atlas.nrm[~seen])
+        w = w * np.clip(dots, 0.05, 1.0) ** nrm_power
     out[~seen] = (col[src][i] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
     return out
 
@@ -156,14 +162,19 @@ def sh_basis(n: np.ndarray) -> np.ndarray:
 
 
 def delight(col: np.ndarray, nrm: np.ndarray, ao: np.ndarray, w: np.ndarray, ao_strength: float = 1.0,
-            order: int = 2, iters: int = 8, min_light: float = 0.35, peak_seen: bool = False):
+            order: int = 2, iters: int = 8, min_light: float = 0.35, peak_seen: bool = False,
+            ref_q: float | None = None):
     """Take the light baked into the photos out of the colour. Model: colour = albedo x light(normal) x AO.
     light(normal) is smooth (order-2 spherical harmonics, one set for all channels: the light's tint can't be
     told from the surface's) and is fitted to log-brightness with a robust fit, so that patches of a different
     colour count as outliers rather than as light. The light is scaled so its brightest direction is 1:
     the albedo is the colour the surface shows when fully lit. `peak_seen`: take that brightest direction among
     the normals the photos saw (weight > 0), not the whole sphere: with one or few images the fitted light is
-    extrapolated to directions nobody saw, and a peak there brightens every colour."""
+    extrapolated to directions nobody saw, and a peak there brightens every colour.
+    `ref_q`: scale the light instead so its ref_q-th percentile over the well-seen texels is 1. With the peak,
+    every texel lit less than the brightest one is brightened, which over-brightens objects whose pictures are
+    already bright (AI views: alarm clock 0.17 -> 0.29 colour error); the 90th percentile keeps most of the gain
+    where the pictures are dark (R3 lab: AI 4 views 0.126 -> 0.124, regression photos 0.109 -> 0.108)."""
     L = np.log(np.maximum(col @ np.array([0.2126, 0.7152, 0.0722], np.float32), 1e-4))
     aoc = np.clip(ao, 0.05, 1.0)
     A = sh_basis(nrm)[:, : (order + 1) ** 2]
@@ -185,6 +196,10 @@ def delight(col: np.ndarray, nrm: np.ndarray, ao: np.ndarray, w: np.ndarray, ao_
     peak = float((sh_basis(g)[:, : (order + 1) ** 2] @ coef).max())
     light = np.exp(A @ coef - peak) * aoc ** ao_strength
     light = np.maximum(light, min_light)  # never brighten a texel more than 1/min_light times
+    if ref_q is not None:
+        s_ = w > 0.1
+        k = float(np.percentile(light[s_] if s_.any() else light, ref_q))
+        light = np.maximum(light / k, min_light)
     alb = col / light[:, None]
     return alb, light, coef
 

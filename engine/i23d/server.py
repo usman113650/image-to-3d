@@ -286,12 +286,12 @@ def _report(root: Path) -> dict | None:
     return json.loads(f.read_text(encoding="utf-8"))
 
 
-def _stage_files(d: Path) -> tuple[dict[str, str], str | None]:
+def _stage_files(d: Path) -> tuple[dict[str, str], str | None, dict]:
     f = d / "result.json"
     if not f.is_file():
-        return {}, None
+        return {}, None, {}
     r = json.loads(f.read_text(encoding="utf-8")).get("result", {})
-    return r.get("files", {}), r.get("preview")
+    return r.get("files", {}), r.get("preview"), r.get("data", {})
 
 
 def result_of(pid: str, root: Path) -> dict | None:
@@ -301,8 +301,11 @@ def result_of(pid: str, root: Path) -> dict | None:
     rep = finite(rep)  # a report written before R1 can hold NaN, which the JSON response can't carry
     base = f"/api/projects/{pid}/file"
     stages = {}
+    regions: list = []
     for sid, s in rep["stages"].items():
-        files, preview = _stage_files(Path(s["dir"]))
+        files, preview, data = _stage_files(Path(s["dir"]))
+        if sid == "materials":
+            regions = data.get("regions", [])  # colour regions, each with its roughness/metal preset (R3)
         stages[sid] = {**{k: s[k] for k in ("seconds", "cached", "metrics", "warnings")}, "rung": s.get("rung"),
                        "files": {k: f"{base}/{sid}/{v}" for k, v in files.items()},
                        "preview": f"{base}/{sid}/{preview}" if preview else None}
@@ -318,7 +321,7 @@ def result_of(pid: str, root: Path) -> dict | None:
     if stages.get("uv", {}).get("preview"):
         maps["uv_layout"] = stages["uv"]["preview"]
     return {"stages": stages, "files": out, "model": model, "lods": [u for _, u in lods], "collision": collision,
-            "maps": maps, "job": rep.get("job", {}), "quality": rep.get("quality", [])}
+            "maps": maps, "job": rep.get("job", {}), "quality": rep.get("quality", []), "regions": regions}
 
 
 def quad_edges(obj: Path) -> dict:
@@ -559,7 +562,7 @@ def create_app(home: Path | None = None, ui_dir: Path | None = None, in_process:
         s = rep.get("stages", {}).get("retopo")
         if not s:
             raise HTTPException(404, "no quad mesh yet")
-        files, _ = _stage_files(Path(s["dir"]))
+        files, _, _ = _stage_files(Path(s["dir"]))
         f = Path(s["dir"]) / files.get("mesh", "quads.obj")
         if not f.is_file():
             raise HTTPException(404, "no quad mesh yet")

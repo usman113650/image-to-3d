@@ -16,9 +16,16 @@ UVs from the uv stage. The shape models give no colour, so the colour comes from
    Empty atlas space takes the nearest chart colour, so filtering doesn't bleed into seams.
 4. *De-light (soft).* The light baked into the photos is modelled as ambient + one direction (order-1
    spherical harmonics, robust fit, so colour patches count as outliers) times half the bake's AO, and divided
-   out. A texel is never brightened more than ~3×.
-5. *Roughness, metal.* One value each, from `preset` (plastic, painted, metal, wood, ceramic, stone,
-   fabric, rubber, organic) or `roughness`/`metallic`. Default 0.5 / 0.
+   out. A texel is never brightened more than ~3×. "Fully lit" is the light's 90th percentile over the seen
+   texels, not its brightest direction (R3, `light_ref`): with the peak, objects whose pictures were already
+   bright came out pale (AI alarm clock 0.17 → 0.29). AI 4 views 0.135 → 0.132 at the truth view, 0.142 → 0.133
+   over 8 turns; regression photos (B) albedo 0.109 → 0.108.
+5. *Roughness, metal.* The base colour is split into parts by colour (`regions.py`: Lab k-means, close
+   colours merged, parts under 3 % dropped, smoothed over the surface; `regions.png`). Each part takes a
+   preset from `region_presets` (plastic, painted, metal, wood, ceramic, stone, fabric, rubber, organic),
+   picked in the review's Parts panel; parts without one use the object's `preset` or
+   `roughness`/`metallic` (default 0.5 / 0). Colour alone can't tell metal from grey plastic (on the
+   regression set the hammer's steel head and the drill's grey plastic look alike), so nothing is guessed.
 
 **Why these choices** (all on the 10 regression objects, scored against their true Poly Haven textures with
 `scripts/materials/run.py`; "albedo err" = mean |ours − truth|, sRGB 0–1, after one exposure gain per object,
@@ -43,7 +50,7 @@ roughness is guessed from photos; presets instead.
 |-|-|-|
 | 2–4 images | `project` (above), soft de-light | nothing tried beat it on AI views; de-light helps there |
 | 1 image | `mirror`: project the one image; unseen texels copy their mirror image across the left-right and front-back planes where the shape is symmetric, then the nearest seen colour; **no de-light** | de-light must guess the light on sides it can't see and brightens them |
-| optional | `paint`: Hunyuan3D-Paint v2.0 turbo draws 6 views from the front image; the image wins where it sees well | cleanest result, but slow and uses the whole 8 GB card |
+| optional | `paint`: Hunyuan3D-Paint v2.0 turbo draws 6 views from the front image; the image wins where it sees well | cleanest result; ~1 min and 5 GB of the card |
 
 Bake-off (`scripts/r2/`, R0 AI-like set, 35 objects; colour error of the base colour against the true albedo
 from the input's camera / over 8 turns, sRGB 0–1; the lit input itself is 0.127 from the truth with 4 views):
@@ -53,12 +60,20 @@ from the input's camera / over 8 turns, sRGB 0–1; the lit input itself is 0.12
 | 1 image | 0.163 / 0.189 | **0.128 / 0.132** | – | drill: 0.079 / 0.082 (v1 0.204) |
 | 4 views | **0.135 / 0.142** | 0.141 / 0.158 | 0.130 / 0.140 | 0.160 / 0.156 (v1 0.194 / 0.174) |
 
-Paint mutes colours and loses colours only side views show; its time was 70 s on one object and 650 s on
-another (unverified: likely the 8 GB card spilling into shared memory). Fallbacks: `project`, then `flat`.
+Paint mutes colours and loses colours only side views show. Its UNet is two 3.5 GB networks (one reads the
+image, one paints); on the card together they peaked at 8.1 GB, over the ~7 GB Windows leaves free, and the
+driver spilled into system memory (550-650 s). Now only one is on the card at a time and the image is read once,
+not every step: drill 552 s → 42-62 s, peak 4.9 GB, the same six views pixel for pixel. Fallbacks: `project`,
+then `flat`.
 
 **Gate.** `colour_err` ≤ 0.05: the projected colour, re-rendered from each photo's fitted camera, against
 the photo (mean absolute difference, sRGB 0–1, averaged over the photos). It checks alignment, blur and
 seams, not the de-lighting (that needs the truth, which only the regression set has).
+
+**One-image camera (R3).** With one image the turn is searched all the way round (`ONE_IMAGE_YAW`), not
+±25° from the named view: hero shots sit 25–45° round, and the clamp projected the texture from the wrong
+side (alarm clock 0.267 → 0.168, TV 0.193 → 0.126). Left-right symmetric shapes can still come out
+mirrored (unverified how often).
 
 **Current numbers** (2026-12-04, cloud CPU, method B photos, on the M5 quads):
 
@@ -82,8 +97,7 @@ base colour texture) and `materials/overview.jpg`.
 **Limits (say them).** Inputs are renders, not real photos (no noise, one exposure). The tilt is wrong where
 the outline can't show it: the thin hammer (0°) and the round vase (10°), where tilt and perspective look
 alike; the colour still lines up there (colour_err 0.007 and 0.006). About a quarter of each surface is
-never seen by the four photos (half of the watering can) and is filled from its neighbours. Roughness and
-metal are one value for the whole object, so mixed objects (the hammer's metal head on a wooden handle)
-need a hand edit or per-region materials later.
+never seen by the four photos (half of the watering can) and is filled from its neighbours. Mixed objects (the hammer's metal head on a wooden handle) need the Parts panel: by default every part
+keeps the object's roughness and metal.
 
 **Fallbacks (R1).** If the stage fails it runs again on its next rung: one flat colour: the median colour of the front cut-out. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.

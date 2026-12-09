@@ -155,6 +155,73 @@ class _SafetensorsUnet:
         self.torch.load = self.orig
 
 
+class _OneUnetOnCard:
+    """Paint's UNet is two SD 2.1 UNets (3.5 GB each in fp32): `unet_dual` reads the reference image, `unet` paints.
+    Model offload moves them to the card together (7 GB of weights), and with activations the peak is 8.1 GB, more
+    than the ~7 GB Windows leaves free on an 8 GB card, so the driver spills into system memory and a 70 s paint
+    takes 520-650 s (R3, scripts/r3/paint_mem.py). Here only one is on the card at a time, and the reference pass,
+    whose inputs are the same at every step (the reference latents at timestep 0), runs once per image instead of
+    at every step; its output is reused, so the result is unchanged."""
+
+    def __init__(self, outer, torch):
+        self.torch = torch
+        self.outer = outer
+        self.big = {"unet": outer.unet, "unet_dual": getattr(outer, "unet_dual", None)}
+        self.cond = None
+        if self.big["unet_dual"] is None:
+            return
+        cls_to = type(outer).to
+
+        def to(*args, **kw):  # accelerate's offload hook calls this: move the small parts only
+            dev = torch._C._nn._parse_to(*args, **kw)[0]
+            mods = outer._modules
+            saved = {k: mods.pop(k) for k in self.big}
+            try:
+                cls_to(outer, *args, **kw)
+            finally:
+                mods.update(saved)
+            if dev is not None and dev.type == "cpu":
+                for m in self.big.values():
+                    m.to("cpu")
+            elif dev is not None:
+                small_on_card()
+            return outer
+
+        def small_on_card():  # the UNets' own few parameters (learned text embeddings) are read outside them
+            for m in self.big.values():
+                for p in m._parameters.values():
+                    if p is not None:
+                        p.data = p.data.to("cuda")
+
+        outer.to = to
+        dual, unet = self.big["unet_dual"], self.big["unet"]
+
+        def before_dual(_m, _args, kwargs):
+            unet.to("cpu")
+            dual.to("cuda")
+            small_on_card()
+            self.cond = kwargs["cross_attention_kwargs"]["condition_embed_dict"]  # filled by this pass
+
+        def before_unet(_m, _args, _kwargs):
+            dual.to("cpu")
+            unet.to("cuda")
+            small_on_card()
+
+        dual.register_forward_pre_hook(before_dual, with_kwargs=True)
+        unet.register_forward_pre_hook(before_unet, with_kwargs=True)
+        fwd = outer.forward
+
+        def forward(*args, **kw):
+            if self.cond is not None and "condition_embed_dict" not in kw:
+                kw["condition_embed_dict"] = self.cond
+            return fwd(*args, **kw)
+
+        outer.forward = forward
+
+    def new_image(self):
+        self.cond = None
+
+
 class Painter:
     """Loads Hunyuan3D-Paint (and optionally de-light) once; `paint` and `delight` run them. fp32, offloaded."""
 
@@ -190,6 +257,7 @@ class Painter:
         pipe.set_progress_bar_config(disable=True)
         if self.offload:
             pipe.enable_model_cpu_offload()
+            self._dual = _OneUnetOnCard(pipe.unet, torch)
         else:
             pipe.to("cuda")
         self.pipe = pipe
@@ -259,6 +327,8 @@ class Painter:
         cams = [(((az // 30) + 9) % 12) // {-20: 1, 0: 1, 20: 1, -90: 3, 90: 3}[el]
                 + {-20: 0, 0: 12, 20: 24, -90: 36, 90: 40}[el] for az, el in VIEWS]
         ref = ref.resize((512, 512))
+        if getattr(self, "_dual", None) is not None:
+            self._dual.new_image()
         out = self.pipe([ref], num_inference_steps=self.steps, width=512, height=512, num_in_batch=len(VIEWS),
                         camera_info_gen=[cams], camera_info_ref=[[0]], normal_imgs=[list(normals)],
                         position_imgs=[list(positions)],

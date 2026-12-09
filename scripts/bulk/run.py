@@ -16,7 +16,9 @@ keeps one open. An object passes the bar when:
     side of 3 cm is a few mm off at most, which is all a relative error says there);
   * time: the whole run of that object, start to export, takes at most TIME_MAX s;
   * texture (sets with true colour views, i.e. datasets/ai): the base colour seen from the truth image's camera is
-    within TEX_MAX of the true albedo (scripts/ai/texture_score.py). TEX_MAX is provisional: R3 sets the final bar.
+    at most TEX_MARGIN worse than the input image itself (both against the true albedo, scripts/ai/texture_score.py;
+    the image's own error is datasets/ai/input_err.json, from scripts/r3/input_ceiling.py). AI images are lit and
+    tinted, so many are over 0.10 from the truth before any texturing; the bar counts only what the texture adds.
 Writes rows.json (updated after every object, so a long run can be resumed with --resume), table.md and
 sheet.jpg (input photo next to the exported LOD0 for every object, labelled pass / fail and why).
 
@@ -45,7 +47,7 @@ CHAMFER_MAX = 1.5  # % of the diagonal; M2 means were 0.83 (Hunyuan mv, B) and 1
 SIZE_MAX = 15.0    # %; the regression mean is 8.5 %, thin sides run higher
 THIN_MAX = 2.0     # % of the longest side: the allowance for thin sides
 TIME_MAX = 600.0   # s; the plan's first guess for a GTX 1070 was 10 min per asset
-TEX_MAX = 0.10     # mean |sRGB| difference to the true albedo at the truth view; provisional (R0), R3 decides
+TEX_MARGIN = 0.03  # mean |sRGB| difference to the true albedo at the truth view, over the input image's own (R3)
 TRUTH_VIEW = {"AI_one_image": "gt/albedo/view_AI_one_image_00.png"}  # others: the front image's camera
 
 
@@ -113,6 +115,9 @@ def texture(row: dict, method: str, out: Path) -> dict:
     except Exception as e:  # report, don't stop the bulk run
         return {"tex_error": repr(e)}
     t.pop("tex_views")
+    ie = REG / "input_err.json"
+    if ie.exists():
+        t["tex_input_err"] = json.loads(ie.read_text(encoding="utf-8")).get(method, {}).get(row["asset"], {}).get("raw")
     return t
 
 
@@ -145,9 +150,11 @@ def judge(row: dict) -> list[str]:
     t = row.get("total_s")
     if t is not None and t > TIME_MAX:
         why.append(f"time {t:.0f} s > {TIME_MAX:.0f}")
-    te = row.get("tex_hero_err")
-    if te is not None and te > TEX_MAX:
-        why.append(f"texture {te:.3f} > {TEX_MAX}")
+    te, ie = row.get("tex_hero_err"), row.get("tex_input_err")
+    if te is not None and ie is not None and te > ie + TEX_MARGIN:
+        why.append(f"texture {te:.3f} > input {ie:.3f} + {TEX_MARGIN}")
+    elif te is not None and ie is None:
+        why.append("texture: no input error to compare with")
     elif row.get("tex_error"):
         why.append("texture not scored")
     return why
@@ -163,7 +170,7 @@ def table(rows: list[dict], method: str) -> str:
            "Success = an exported asset whose files all re-import. Accuracy = success and the bar below.", "",
            f"Pass = every stage gate, shape Chamfer <= {CHAMFER_MAX} % of the diagonal, every side within "
            f"{SIZE_MAX:.0f} % (or {THIN_MAX:.0f} % of the longest side), <= {TIME_MAX:.0f} s"
-           + (f", texture error at the truth view <= {TEX_MAX} (provisional)." if tex else "."), "",
+           + (f", texture error at the truth view <= the input image's own + {TEX_MARGIN}." if tex else "."), "",
            "| object | success | accurate | shape % | F@1% | size err % | total s | generate s | quads | UV fill | "
            "fallbacks | bake err % | colour err | tex err truth | tex err turns | tex SSIM | worst timer lag ms | min free GB | why |",
            "|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|"]

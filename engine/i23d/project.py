@@ -138,8 +138,21 @@ def _refine_2d(c: Camera, V, polys, mask) -> Camera:
     return c
 
 
+ONE_IMAGE_YAW = 180.0
+ONE_IMAGE_PITCH = 15.0  # a single hero image is usually taken from a little above (AI sets: 12-27 degrees)
+ONE_IMAGE_PRIOR_W = 5e-3  # IoU per 10 degrees of tilt away from ONE_IMAGE_PITCH
+
+
+def fit_kw(n_views: int) -> dict:
+    """fit_cameras options for a job with this many images (one image: search all round, prefer a raised camera)."""
+    if n_views != 1:
+        return {}
+    return {"yaw_range": ONE_IMAGE_YAW, "pitch_prior": ONE_IMAGE_PITCH, "prior_w": ONE_IMAGE_PRIOR_W}
+
+
 def fit_cameras(V: np.ndarray, polys, masks: dict[str, np.ndarray], yaw_range: float = 25.0,
-                pitch_range=(-15.0, 55.0), free: float = 0.004) -> dict[str, Camera]:
+                pitch_range=(-15.0, 55.0), free: float = 0.004, starts: int = 2,
+                pitch_prior: float = 0.0, prior_w: float = 1e-4) -> dict[str, Camera]:
     """Find each photo's camera from the overlap of the mesh's silhouette with its mask (bool, square).
 
     Photos of one object are usually taken the same way all round (same height, same distance), and the
@@ -149,13 +162,21 @@ def fit_cameras(V: np.ndarray, polys, masks: dict[str, np.ndarray], yaw_range: f
     85 and 95 degrees), and the joint fit removes most of that freedom. Then each photo may move away from the
     shared camera, but only where that improves its overlap by more than `free` per degree (handheld photos).
     Last, each photo's 2-D scale and shift are refined. Ties prefer the named turn and a level camera, so
-    round objects keep the turn their view name says."""
+    round objects keep the turn their view name says.
+
+    `yaw_range` (degrees either side of the named turn): 25 for named views. A job with a single image has no
+    turn to go by (one AI image is usually a three-quarter view, 25-45 degrees off the front; held to 25 the fit
+    put the colour up to 30 degrees round the object), so callers pass ONE_IMAGE_YAW and it is searched all round.
+    `pitch_prior`/`prior_w`: the tilt a tie goes to, and how much IoU per 10 degrees away from it is worth. A
+    round object's outline is the same from any tilt (an apple seen from above fitted 14 degrees below), so a
+    single image passes ONE_IMAGE_PITCH with a stronger weight."""
     V = np.asarray(V, np.float64)
     polys = group_polys(polys)
     lo, hi = V.min(0), V.max(0)
     centre = tuple(((lo + hi) / 2).tolist())
     radius = float(np.linalg.norm(hi - lo) / 2)
     views = list(masks)
+    step = 12.5 if yaw_range <= 30 else 15.0
     boxes = {v: _bbox(masks[v]) for v in views}
 
     def cam(v, dyaw, pitch, q):
@@ -168,15 +189,15 @@ def fit_cameras(V: np.ndarray, polys, masks: dict[str, np.ndarray], yaw_range: f
         pen = max(0.0, abs(dyaw) - yaw_range) + max(0.0, pitch_range[0] - pitch, pitch - pitch_range[1]) \
             + max(0.0, -q, q - 0.6)
         iou = np.mean([_iou(cam(v, dyaw, pitch, q), V, polys, masks[v]) for v in views])
-        return -(iou - 2e-4 * abs(dyaw) / 10 - 1e-4 * abs(pitch) / 10) + pen
+        return -(iou - 2e-4 * abs(dyaw) / 10 - prior_w * abs(pitch - pitch_prior) / 10) + pen
 
     grid = [(joint((dy, pi, q)), dy, pi, q)
-            for dy in np.arange(-yaw_range, yaw_range + 1e-6, 12.5)
+            for dy in np.arange(-yaw_range, yaw_range + 1e-6, step)
             for pi in np.arange(pitch_range[0], pitch_range[1] + 1e-6, 10.0)
             for q in (0.0, 1 / 6, 1 / 3.5, 1 / 2.4)]
     grid.sort()
     best = None
-    for _, dy, pi, q in grid[:2]:
+    for _, dy, pi, q in grid[:starts if yaw_range <= 30 else max(starts, 4)]:
         r = minimize(joint, [dy, pi, q], method="Nelder-Mead",
                      options={"initial_simplex": [[dy, pi, q], [dy + 6, pi, q], [dy, pi + 6, q], [dy, pi, q + 0.08]],
                               "xatol": 0.2, "fatol": 1e-5, "maxfev": 150})
