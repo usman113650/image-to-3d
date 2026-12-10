@@ -38,8 +38,6 @@ Stages: [ingest](stages/ingest.md) → [prepare](stages/prepare.md) → [generat
 [scale](stages/scale.md) → [retopo](stages/retopo.md) → [uv](stages/uv.md) → [bake](stages/bake.md) →
 [materials](stages/materials.md) → [lods](stages/lods.md) → [collision](stages/collision.md) → [export](stages/export.md).
 
-**Blender.** uv, bake, lods and export run Blender 4.5 headless, one process per call (`i23d/blender/`). It is found at
-`I23D_BLENDER`, else the default install, else PATH. `I23D_BLENDER` may name a Python with `bpy==4.5.*`
-installed, which is how cloud sessions and tests run without a Blender install.
-
-**Node.js** runs the vendored Khronos glTF Validator in the export check (`I23D_NODE`, else PATH).
+**Blender and Node.js** are not needed by the app since R4: UVs, baking, LODs, `.fbx` and the file checks are the engine's own.
+The export check runs the Khronos glTF Validator's native build (`I23D_GLTF_VALIDATOR`, else `$I23D_TOOLS/gltf_validator`,
+else PATH; without it, `glbcheck.py`). Tests and `scripts/r4/` still use Blender and Node as independent checks.

@@ -1,7 +1,7 @@
 ; Inno Setup script for Image to 3D (https://jrsoftware.org/isinfo.php). Build with installer\build.ps1.
 ; Installs the app (engine code + built UI + launcher) per user, adds Start menu / desktop icons that open the
 ; app in its own window, and runs setup.ps1 to check (and, with a yes for each, download) the heavy parts:
-; Python env, shape models, Blender, Node.js, AutoRemesher, all under C:\i23d.
+; Python env, shape models, AutoRemesher, all under C:\i23d (no Blender or Node.js since R4).
 
 #define AppName "Image to 3D"
 #ifndef AppVersion

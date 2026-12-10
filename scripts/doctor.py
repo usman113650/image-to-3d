@@ -76,12 +76,20 @@ def main() -> int:
             if drive == "C:\\" and u.free / 2**30 < MIN_FREE_C_GB:
                 missing.append(f"at least {MIN_FREE_C_GB} GB free on C: for the env and model weights")
 
-    tools = {"git": ["git", "--version"], "node": ["node", "--version"], "uv": ["uv", "--version"]}
+    tools = {"git": ["git", "--version"], "uv": ["uv", "--version"]}
     for tool, cmd in tools.items():
         v = run(cmd)
         print(f"{tool + ':':9}{v or 'not found'}")
         if not v:
             missing.append(tool)
+
+    gv = os.environ.get("I23D_GLTF_VALIDATOR") or os.path.join(
+        os.environ.get("I23D_TOOLS", r"C:\i23d\tools"), "gltf_validator", "gltf_validator.exe")
+    print(f"glTF Validator: {gv if os.path.exists(gv) else 'not found'} "
+          "(optional: without it the app uses its own .glb checks)")
+
+    nv = run(["node", "--version"])  # since R4 the app doesn't run Node; tests compare with Khronos on it
+    print(f"node:    {nv or 'not found'} (tests only; the app doesn't need it)")
 
     blender = find_blender()
     bv = run([blender, "--version"]) if blender else None

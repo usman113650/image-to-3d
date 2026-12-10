@@ -13,7 +13,9 @@ Files (basename "asset"; one set per format asked for: glb, fbx, obj):
 Blender) embeds base colour, roughness, metallic and normal map. .obj uses the PNGs through asset.mtl (map_Kd,
 map_Pr, map_Pm, map_Bump). Nothing here needs Blender.
 
-Check (`check`): every .glb goes through the Khronos glTF Validator (`validator_errors` must be 0), and every
+Check (`check`): every .glb goes through the Khronos glTF Validator's native build (gltfcheck.py; without it,
+or on the fallback rung, our own checks, glbcheck.py, a subset with the same issue codes); `validator_errors`
+must be 0. And every
 file is read back (readback.py: our .fbx, .glb and .obj readers) and compared with what was written: size and
 position (largest corner difference, % of the diagonal), polygon count, normals (corner normals against the
 written ones), tangents (.glb, .fbx), winding, UVs (total UV area), and that each material input has its
@@ -21,12 +23,13 @@ texture, in the colour space the format gives it. `reimport_ok` is 1 when every 
 files as read back (raybake.render) make the review sheet.
 
 Fallback rung (R1): fbx=false, reader="trimesh": .glb and .obj only, each read back with trimesh (triangle count
-and bounding box); the validator runs only if Node.js is there.
+and bounding box). Nothing here needs Node.js.
 """
 from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import time
 from pathlib import Path
 from typing import Literal
@@ -38,7 +41,7 @@ from scipy.spatial import cKDTree
 from .. import blender as BL  # load_mesh only (reads an .npz; doesn't run Blender)
 from .. import fbx as FBX
 from .. import gltf as G
-from .. import gltfcheck, mikk, readback
+from .. import glbcheck, gltfcheck, mikk, readback
 from .. import raybake as RB
 from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 from .collision import load_hulls
@@ -57,7 +60,7 @@ class ExportParams(Params):
     lod_texture_halving: bool = True  # LOD2+ in .glb/.fbx embed textures at 1/2, 1/4, ... size (min 256 px)
     fbx: bool = True  # False (the fallback rung): no .fbx
     reader: Literal["own", "trimesh"] = "own"  # read-back: our readers (full check), or trimesh (count + box)
-    validator_required: bool = True  # False (the fallback rung): no Node.js for the validator is a warning
+    validator: Literal["khronos", "own"] = "khronos"  # .glb checks: Khronos' native validator, or glbcheck.py
     # checks
     max_offset_pct: float = 0.1  # size/position: largest bounding-box corner difference, % of the diagonal
     min_normal_dot: float = 0.98  # 1st percentile of corner normal . written normal (and tangents the same)
@@ -272,12 +275,12 @@ def reread(path: Path, fmt: str, pieces: list, p: ExportParams) -> dict:
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 15  # 15: our .fbx writer and read-back, no Blender (R4); 14: tangents from mikk.py, not Blender (R4); 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
+    version = 16  # 16: our glTF checks, no Node.js (R4); 15: our .fbx writer and read-back, no Blender (R4); 14: tangents from mikk.py, not Blender (R4); 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
     rungs = (Rung(".glb and .obj only, read back with trimesh",
-                  {"fbx": False, "reader": "trimesh", "render": False, "validator_required": False}),)
+                  {"fbx": False, "reader": "trimesh", "render": False, "validator": "own"}),)
 
     def job_inputs(self, job):
         return {"formats": sorted(set(job.formats))}
@@ -401,25 +404,29 @@ class Export(Stage):
                               "set export.check=true"))
             return StageResult(files=files, metrics=metrics, warnings=warns)
 
-        # ---- glTF validator
+        # ---- glTF checks
         glbs = [ctx.dir / n for n, f_, _, _ in written if f_ == "glb"]
         verrs = vwarn = 0
         if glbs:
-            ctx.progress(0.4, "validating .glb files (Khronos glTF Validator)")
-            try:
-                rep = gltfcheck.validate(glbs, work / "validator.json")
-            except RuntimeError as e:
-                if p.validator_required:
-                    raise StageError(str(e), "install Node.js, or set export.check=false") from None
-                rep, verrs = {}, None
-                warns.append(Warn("not_validated", f"the .glb files weren't validated ({e})", "install Node.js"))
-            shutil.copy2(work / "validator.json", ctx.dir / "validator.json")
+            ctx.progress(0.4, "checking .glb files")
+            t0 = time.perf_counter()
+            rep = None
+            if p.validator == "khronos":
+                try:
+                    rep = gltfcheck.validate(glbs, ctx.dir / "validator.json")
+                except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+                    warns.append(Warn("validator_own", f"checked the .glb files with the app's own checks ({e})",
+                                      "run setup again to install the Khronos glTF Validator"))
+            if rep is None:
+                rep = glbcheck.validate(glbs, ctx.dir / "validator.json")
+            metrics["validate_s"] = round(time.perf_counter() - t0, 2)
+            metrics["validator_khronos"] = int(not str(next(iter(rep.values()))["version"]).startswith("i23d"))
             for path, r in rep.items():
                 verrs += r["errors"]
                 vwarn += r["warnings"]
                 if r["errors"] or r["warnings"]:
                     first = "; ".join(f"{m['code']}" for m in r["messages"][:4])
-                    warns.append(Warn("gltf_issues", f"{path.rsplit('/', 1)[-1]}: {r['errors']} errors, "
+                    warns.append(Warn("gltf_issues", f"{Path(path).name}: {r['errors']} errors, "
                                       f"{r['warnings']} warnings ({first})", "see validator.json"))
         metrics.update({"validator_errors": verrs, "validator_warnings": vwarn})
         if p.reader == "trimesh":

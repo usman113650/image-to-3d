@@ -152,30 +152,9 @@ if (-not ($mvOk -and $vaeOk -and $miniOk)) {
     }
 }
 
-# 7. Blender 4.5 LTS (UVs, baking, export checks)
-$blender = if ($env:I23D_BLENDER) { $env:I23D_BLENDER } else { "C:\Program Files\Blender Foundation\Blender 4.5\blender.exe" }
-$blOk = Test-Path $blender
-Say $blOk "Blender 4.5" $blender
-if (-not $blOk) {
-    $missing += "blender"
-    if (Ask "Install Blender 4.5 LTS with winget (about 400 MB)?") {
-        & winget install --id BlenderFoundation.Blender.LTS.4.5 --exact --accept-package-agreements --accept-source-agreements
-        Check "Blender install"
-    }
-}
+# Blender and Node.js aren't needed: since R4 the app does UVs, baking, LODs, .fbx and the file checks itself.
 
-# 8. Node.js (runs the Khronos glTF validator on every export)
-$node = Get-Command node -ErrorAction SilentlyContinue
-Say ([bool]$node) "Node.js" ($(if ($node) { $node.Source } else { "" }))
-if (-not $node) {
-    $missing += "node"
-    if (Ask "Install Node.js LTS with winget (about 30 MB)?") {
-        & winget install --id OpenJS.NodeJS.LTS --exact --accept-package-agreements --accept-source-agreements
-        Check "Node.js install"
-    }
-}
-
-# 9. AutoRemesher (quad retopology, MIT)
+# 7. AutoRemesher (quad retopology, MIT)
 $ar = Get-ChildItem "$Tools\autoremesher" -Recurse -Filter "autoremesher*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
 Say ([bool]$ar) "AutoRemesher" ($(if ($ar) { $ar.FullName } else { "$Tools\autoremesher" }))
 if (-not $ar) {
@@ -185,6 +164,24 @@ if (-not $ar) {
         $zip = "$env:TEMP\autoremesher.zip"
         Invoke-WebRequest "https://github.com/huxingyi/autoremesher/releases/download/1.2.0/autoremesher-1.2.0-win32-x86_64.zip" -OutFile $zip
         Expand-Archive $zip -DestinationPath "$Tools\autoremesher" -Force
+    }
+}
+
+# 8. Khronos glTF Validator, native build (checks every exported .glb; Apache-2.0). Without it the app
+# falls back to its own checks and says so.
+$gv = "$Tools\gltf_validator\gltf_validator.exe"
+Say (Test-Path $gv) "glTF Validator" $gv
+if (-not (Test-Path $gv)) {
+    $missing += "gltf_validator"
+    if (Ask "Download the Khronos glTF Validator 2.0.0-dev.3.10 (about 2.3 MB, GitHub, Apache-2.0)?") {
+        New-Item -ItemType Directory -Force "$Tools\gltf_validator" | Out-Null
+        $zip = "$env:TEMP\gltf_validator.zip"
+        Invoke-WebRequest "https://github.com/KhronosGroup/glTF-Validator/releases/download/2.0.0-dev.3.10/gltf_validator-2.0.0-dev.3.10-win64.zip" -OutFile $zip
+        if ((Get-FileHash $zip -Algorithm SHA256).Hash -eq "C5068F51205DEEDC28ACC3529EE7E11EE60E853454F673093398EBA80142202C") {
+            Expand-Archive $zip -DestinationPath "$Tools\gltf_validator" -Force
+        } else {
+            Write-Host "  the download doesn't match the expected file; not installed"
+        }
     }
 }
 

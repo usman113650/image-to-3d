@@ -36,7 +36,7 @@ build-backend = "setuptools.build_meta"
 include = ["i23d*"]
 
 [tool.setuptools.package-data]
-i23d = ["blender/*.py", "gltf_validator/*"]
+i23d = ["blender/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
