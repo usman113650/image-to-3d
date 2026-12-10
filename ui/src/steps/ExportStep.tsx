@@ -73,7 +73,7 @@ export default function ExportStep({ info: _info, project, result, notify: _noti
       <div className="page-head">
         <div>
           <h1>Export</h1>
-          <p className="muted">Every file was checked: the .glb with the Khronos glTF validator, and each file re-imported in Blender.</p>
+          <p className="muted">Every file was checked: the .glb against the glTF rules, and each file read back and compared with what was written.</p>
         </div>
       </div>
 

@@ -1,11 +1,14 @@
 import json
+import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
 
 from i23d import gltf as G
-from i23d import gltfcheck
+import khronos_node
+from i23d import glbcheck, gltfcheck
 from i23d.job import Job
 from i23d.pipeline import Pipeline
 from i23d.stages.collision import simplify_hull
@@ -30,9 +33,7 @@ def pngs(d):
     return out
 
 
-def test_glb_passes_the_khronos_validator(tmp_path):
-    if gltfcheck.find_node() is None:
-        pytest.skip("Node.js not found")
+def test_glb_passes_our_checks_and_the_khronos_validator(tmp_path):
     pc = cube_piece()
     t = np.zeros((len(pc.corners), 4))
     t[:, 0], t[:, 3] = 1.0, 1.0
@@ -40,9 +41,15 @@ def test_glb_passes_the_khronos_validator(tmp_path):
     G.write_glb(tmp_path / "a.glb", [glb_node(pc, t, G.Material(tx["basecolor"], tx["orm"], tx["normal"]))])
     hull = Piece("UCX_asset_00", pc.verts, pc.sizes, pc.corners, None, None, False)
     G.write_glb(tmp_path / "c.glb", [glb_node(hull, None, None)])
-    rep = gltfcheck.validate([tmp_path / "a.glb", tmp_path / "c.glb"], tmp_path / "v.json")
-    for r in rep.values():
-        assert r["errors"] == 0 and r["warnings"] == 0, r["messages"]
+    files = [tmp_path / "a.glb", tmp_path / "c.glb"]
+    reps = [glbcheck.validate(files)]
+    if gltfcheck.find_validator() is not None:  # the native Khronos build the app runs
+        reps.append(gltfcheck.validate(files, tmp_path / "v.json"))
+    if khronos_node.find_node() is not None:  # Node.js is a test tool only
+        reps.append(khronos_node.validate(files, tmp_path / "vn.json"))
+    for rep in reps:
+        for r in rep.values():
+            assert r["errors"] == 0 and r["warnings"] == 0, r["messages"]
 
 
 def test_zero_tangents_and_normals_are_written_unit_length(tmp_path):
@@ -60,9 +67,12 @@ def test_zero_tangents_and_normals_are_written_unit_length(tmp_path):
     tt = G.unit_rows(nd.tangents[:, :3], n)
     assert np.allclose(np.linalg.norm(n, axis=1), 1) and np.allclose(np.linalg.norm(tt, axis=1), 1)
     assert np.abs((n * tt).sum(1)[np.linalg.norm(nd.tangents[:, :3], axis=1) == 0]).max() < 1e-9
-    if gltfcheck.find_node() is not None:
-        rep = gltfcheck.validate([tmp_path / "z.glb"], tmp_path / "v.json")
-        assert all(r["errors"] == 0 for r in rep.values()), rep
+    rep = glbcheck.validate([tmp_path / "z.glb"])
+    if gltfcheck.find_validator() is not None:
+        rep.update({"khronos": r for r in gltfcheck.validate([tmp_path / "z.glb"], tmp_path / "v.json").values()})
+    if khronos_node.find_node() is not None:
+        rep.update({"node": r for r in khronos_node.validate([tmp_path / "z.glb"], tmp_path / "vn.json").values()})
+    assert all(r["errors"] == 0 for r in rep.values()), rep
 
 
 def fake_dump(path, pc, verts=None, normals=None):
@@ -142,6 +152,13 @@ def test_all_formats_with_lods_and_collision_reimport(views, home, monkeypatch):
         raise AssertionError("a stage ran Blender")
 
     monkeypatch.setattr(BL, "run", no_blender)  # R4: nothing in the app runs Blender
+    real_run = subprocess.run
+
+    def no_node(argv, *a, **k):  # R4: nothing in the app runs Node.js
+        assert "node" not in Path(str(argv[0])).stem.lower(), "a stage ran Node"
+        return real_run(argv, *a, **k)
+
+    monkeypatch.setattr(subprocess, "run", no_node)
     ev = []
     last = Pipeline().run(Job(images=views, size="90 cm tall", params={"generate": {"model": "placeholder"},
                                                                        "bake": {"ao_samples": 8}},
@@ -152,6 +169,7 @@ def test_all_formats_with_lods_and_collision_reimport(views, home, monkeypatch):
     assert lo["lod0_tris"] > lo["lod1_tris"] > lo["lod2_tris"] > lo["lod3_tris"] and lo["err_ratio"] <= 1
     assert co["covered_pct"] >= 98 and co["max_hull_verts"] <= 64
     assert ex["validator_errors"] == 0 and ex["validator_warnings"] == 0 and ex["reimport_ok"] == 1
+    assert ex["validator_khronos"] == int(gltfcheck.find_validator() is not None)
     assert ex["tangent_dot_p1_min"] >= 0.98 and ex["normal_dot_p1_min"] >= 0.98
     out = home / "runs" / "00_front"
     for f in ("asset", "asset_LOD1", "asset_LOD3", "asset_collision"):
