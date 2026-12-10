@@ -1,13 +1,14 @@
 """uv: cut the quad mesh into charts, flatten them, and pack them into a texture whose size follows the
 object's real size (texel density, i23d.texel).
 
-Charts and flattening run in Blender (blender/uv.py: Smart UV Project's charts, small ones merged, ABF++
-flattening, bad or badly packing charts cut and redone). Packing is ours (uvpack.py), because Blender's
-packer left 40 % of the square empty. The layout is measured by uvq.py.
+Charts and flattening are ours (unwrap.py, no Blender since R4): first charts by projection direction, small
+ones merged, each flattened by LSCM then SLIM (libigl), bad or badly packing charts cut and redone. Packing is
+ours too (uvpack.py). The layout is measured by uvq.py.
 
-Fallback rung (R1): method "box" needs no Blender. Every polygon is projected along the axis its normal is
-closest to; connected polygons with the same axis make a chart. More seams and stretch on slanted faces, but
-it always gives a layout.
+Fallback rungs (R1): method "xatlas" (xatlas charts and flattens the triangles; a polygon it splits gets a
+chart of its own), then method "box": every polygon is projected along the axis its normal is closest to;
+connected polygons with the same axis make a chart. More seams and stretch on slanted faces, but it always
+gives a layout.
 """
 from __future__ import annotations
 
@@ -16,11 +17,10 @@ from typing import Literal
 
 import numpy as np
 
-from .. import blender as BL
-from .. import texel
-from .. import uvq
+from .. import texel, unwrap, uvq
+from ..meshio import save_mesh
 from ..quality import read_obj, tidy
-from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
+from ..stage import Params, Rung, Stage, StageResult, Warn
 from ..uvpack import pack
 
 
@@ -31,8 +31,9 @@ class UVParams(Params):
     max_aspect: float = 2.5  # charts longer than this (length / width) are cut across
     min_solidity: float = 0.6  # charts filling less of their convex hull are cut in two
     min_chart_faces: int = 6  # smaller charts are merged into a neighbour
-    packer: Literal["best", "i23d", "blender"] = "best"  # best: both, keep the fuller one
-    method: Literal["charts", "box"] = "charts"  # box: the no-Blender fallback (axis projection)
+    packer: Literal["best", "i23d"] = "best"  # both ours since R4 (Blender's packer is gone)
+    method: Literal["charts", "xatlas", "box"] = "charts"  # xatlas, box: the fallbacks
+    slim: bool = True  # after LSCM, even out area stretch with SLIM (unwrap.py)
 
 
 def write_uv_obj(path, verts, faces, uv, mtl: str | None = None) -> None:
@@ -62,51 +63,37 @@ RETRY_ASPECT = 1.2  # on a retry, charts 1.8 times longer than wide or more are 
 class UV(Stage):
     id = "uv"
     title = "UV unwrap and pack"
-    version = 4  # 4: bad polygons set apart, one density for all charts, box fallback (R1); 3: retry shorter charts (M10)
+    version = 6  # 6: overlap safety net splits quads as the measurement does; 5: own charts + LSCM/SLIM, xatlas rung, no Blender (R4); 4: bad polygons set apart, one density for all charts, box fallback (R1); 3: retry shorter charts (M10)
     Params = UVParams
     needs = ("retopo",)
     gates = {"flipped": ("==", 0), "overlap_px": ("==", 0), "outside": ("==", 0), "coverage": (">=", 0.55),
              "density_ok": ("==", 1)}
-    rungs = (Rung("box projection, no Blender", {"method": "box", "packer": "i23d"}),)
+    rungs = (Rung("xatlas charts", {"method": "xatlas"}), Rung("box projection", {"method": "box"}))
 
     def _pack(self, p, F, V, corners, flat, tex):
-        """Pack with our packer and/or take Blender's packing; keep the one that fills more of the square.
-        Safety net for ours: a polygon that still covers another one at the texture's own resolution (a quad
-        folded in 3D that the chart check, on a coarser grid, missed) gets a chart of its own and the charts
-        are packed again. Blender's packing is only kept if it has no overlap at all."""
-        cands = []
-        if p.packer in ("best", "i23d"):
-            chart, base = flat["chart"].copy(), flat["uv"].copy()
+        """Pack with our packer. Safety net: a polygon that still covers another one at the texture's own
+        resolution (a quad folded in 3D that the chart check, on a coarser grid, missed) gets a chart of its own
+        and the charts are packed again."""
+        chart, base = flat["chart"].copy(), flat["uv"].copy()
+        uv, info = pack(chart, base, corners, tex.margin_px, tex.res)
+        isolated: list[int] = []
+        for _ in range(3):
+            ov = uvq.overlapping_polygons(F, uv, tex.res, V)
+            if not len(ov):
+                break
+            isolated += ov.tolist()
+            nxt = int(chart.max()) + 1
+            for j, i in enumerate(ov):
+                chart[corners[i]] = nxt + j
+                base[corners[i]] = _regular(V[F[i]], base[corners[i]])
             uv, info = pack(chart, base, corners, tex.margin_px, tex.res)
-            isolated: list[int] = []
-            for _ in range(3):
-                ov = uvq.overlapping_polygons(F, uv, tex.res)
-                if not len(ov):
-                    break
-                isolated += ov.tolist()
-                nxt = int(chart.max()) + 1
-                for j, i in enumerate(ov):
-                    chart[corners[i]] = nxt + j
-                    base[corners[i]] = _regular(V[F[i]], base[corners[i]])
-                uv, info = pack(chart, base, corners, tex.margin_px, tex.res)
-            cands.append((_cov(F, uv, tex.res), uv, {**info, "packer": "i23d"}, isolated))
-        if p.packer in ("best", "blender") and "uv_blender" in flat:
-            ub = flat["uv_blender"]
-            if p.packer == "blender" or not len(uvq.overlapping_polygons(F, ub, tex.res)):
-                cands.append((_cov(F, ub, tex.res), ub, {"packer": "blender"}, []))
-        if not cands:
-            raise StageError("no packing without overlaps", "set uv.packer=i23d")
-        cov, uv, info, isolated = max(cands, key=lambda c: c[0])
-        info["coverage_by_packer"] = {c[2]["packer"]: round(c[0], 4) for c in cands}
-        return uv, info, isolated
+        return uv, {**info, "packer": "i23d"}, isolated
 
     def run(self, ctx, p: UVParams) -> StageResult:
-        if p.method == "charts" and BL.find_blender() is None:
-            raise StageError("Blender isn't installed", "install Blender 4.5 LTS, or set I23D_BLENDER to its exe")
         rt = ctx.input("retopo")
         platform = p.platform or rt.data.get("budget", {}).get("platform", "pc")
         V, F, fixed = tidy(*read_obj(rt.path("mesh")))
-        BL.save_mesh(ctx.dir / "in.npz", V, F)
+        save_mesh(ctx.dir / "in.npz", V, F)
         starts = np.concatenate([[0], np.cumsum([len(f) for f in F])[:-1]])
         corners = [np.arange(s, s + len(f)) for s, f in zip(starts, F)]
         area = texel.surface_area(V, F)
@@ -114,22 +101,21 @@ class UV(Stage):
         # next to round caps, so if the fill misses the gate, the charts are cut shorter once and packed again;
         # the better layout is kept.
         best = None
-        aspects = [None] if p.method == "box" else list(dict.fromkeys([p.max_aspect, min(p.max_aspect, RETRY_ASPECT)]))
+        aspects = [None] if p.method != "charts" else list(dict.fromkeys([p.max_aspect, min(p.max_aspect, RETRY_ASPECT)]))
         for aspect in aspects:
             if p.method == "box":
                 ctx.progress(0.05, "projecting along the axes")
                 r = {}
                 np.savez(ctx.dir / "flat.npz", **box_flat(V, F, corners))
+            elif p.method == "xatlas":
+                ctx.progress(0.05, "charting and flattening with xatlas")
+                fl, r = unwrap.xatlas_flat(V, F)
+                np.savez(ctx.dir / "flat.npz", **fl)
             else:
-                ctx.progress(0.05, "cutting and flattening charts (Blender)")
-                try:
-                    r = BL.run("uv.py", {"mesh": str(ctx.dir / "in.npz"), "out": str(ctx.dir / "flat.npz"),
-                                         "method": "charts", "angle_limit": p.angle_limit, "max_aspect": aspect,
-                                         "min_solidity": p.min_solidity, "min_chart_faces": p.min_chart_faces,
-                                         "pack": "both" if p.packer == "best" else "none" if p.packer == "i23d" else "blender",
-                                         "margin": 1 / 256}, ctx.dir / "blender")
-                except BL.BlenderError as e:
-                    raise StageError(str(e), "see blender/uv_log.txt in the stage folder") from None
+                ctx.progress(0.05, "cutting and flattening charts")
+                fl, r = unwrap.unwrap(V, F, angle_limit=p.angle_limit, max_aspect=aspect,
+                                      min_solidity=p.min_solidity, min_chart_faces=p.min_chart_faces, slim=p.slim)
+                np.savez(ctx.dir / "flat.npz", **fl)
             ctx.check_cancelled()
             flat = dict(np.load(ctx.dir / "flat.npz"))
             flat["uv"] = flat["uv"].copy()
@@ -160,13 +146,16 @@ class UV(Stage):
         ctx.progress(0.8, "measuring the layout")
         m = uvq.uv_metrics(V, F, uv, tex.res)
         m["density_ok"] = int(m["px_per_m"] >= tex.px_per_m * 0.98 or tex.capped)
-        BL.save_mesh(ctx.dir / "uvmesh.npz", V, F, uv)
+        save_mesh(ctx.dir / "uvmesh.npz", V, F, uv)
         write_uv_obj(ctx.dir / "uv.obj", V, F, uv)
         _layout(F, uv, ctx.dir / "uv_layout.png")
         warns = []
         if p.method == "box":
             warns.append(Warn("fallback_box_uv", "the UVs are a box projection (more seams, some stretch on slanted "
-                              "faces)", "retry with the normal method once Blender works"))
+                              "faces)", "retry the UVs"))
+        if p.method == "xatlas":
+            warns.append(Warn("fallback_xatlas_uv", f"the UVs are xatlas' charts ({r.get('split_polygons', 0)} "
+                              "polygons it split got charts of their own)", "retry the UVs"))
         if fixed["dropped_duplicate"] or fixed["dropped_degenerate"]:
             warns.append(Warn("mesh_fixed", f"dropped {fixed['dropped_duplicate']} doubled and "
                               f"{fixed['dropped_degenerate']} collapsed polygons the remesher left",
@@ -183,10 +172,10 @@ class UV(Stage):
         if isolated:
             warns.append(Warn("folded_polygons", f"{len(isolated)} polygons folded in 3D got charts of their own",
                               "nothing to do; their texture is a little distorted"))
-        metrics = {**m, "target_px_per_m": tex.px_per_m, "isolated": len(isolated) + r.get("isolated", 0), "seconds_blender": r.get("total_s"),
+        metrics = {**m, "target_px_per_m": tex.px_per_m, "isolated": len(isolated) + r.get("isolated", 0), "unwrap_s": r.get("total_s"),
                    "merged": r.get("merged"), "cuts": sum(r.get("cuts", {}).values())}
         data = {"res": tex.res, "px_per_m": tex.px_per_m, "margin_px": tex.margin_px, "platform": platform,
-                "blender": r, "pack": info, "fixed": fixed}
+                "unwrap": r, "pack": info, "fixed": fixed}
         return StageResult(files={"mesh": "uv.obj", "uvmesh": "uvmesh.npz"}, data=data, metrics=metrics,
                            warnings=warns, preview="uv_layout.png")
 
@@ -235,15 +224,20 @@ def box_flat(V, F, corners) -> dict:
     return {"uv": uv, "chart": chart}
 
 
+FRAGILE = 1e-4  # sine of a corner angle that counts as folded when setting polygons apart
+
+
 def isolate_bad(F, V, uv, chart, corners) -> int:
     """Polygons the flattening left collapsed, mirrored or folded in UV each get a chart of their own, laid out
     as a regular polygon of their 3D area (even_density then scales it); in place, returns how many.
 
     The general failure it handles: the flattening squeezes one polygon of a large chart to a point (seen on
-    the AI-set tv), Blender's own clean-up rounds run out, and the flip gate stops the job."""
+    the AI-set tv), Blender's own clean-up rounds run out, and the flip gate stops the job. Polygons one rounding
+    error from folding (a near-collapsed quad: two corners almost on top of each other) are set apart too, since
+    packing turns and moves them and that alone can fold them (seen on the AI-set cash register)."""
     from ..uvq import bad_polygons
 
-    bad = bad_polygons(F, uv)
+    bad = bad_polygons(F, uv, margin=FRAGILE)
     nxt = int(chart.max()) + 1
     for j, i in enumerate(bad):
         chart[corners[i]] = nxt + j

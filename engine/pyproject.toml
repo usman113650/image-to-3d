@@ -14,6 +14,8 @@ dependencies = [
     "coacd>=1.0.14",  # convex pieces for collision (MIT)
     "embreex>=4.3",  # ray casting for the bake (Embree, Apache-2)
     "meshoptimizer>=0.2.30a0",  # LOD simplification (MIT); no Windows wheel, so it builds from source (MSVC)
+    "libigl>=2.6.3",  # UV flattening, LSCM + SLIM (MPL-2)
+    "xatlas>=0.0.11",  # fallback UV charts (MIT)
 ]
 
 [project.optional-dependencies]
