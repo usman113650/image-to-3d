@@ -60,44 +60,74 @@ def _wpct(x: np.ndarray, w: np.ndarray, q: float) -> float:
     return float(x[o][min(np.searchsorted(c, q / 100 * c[-1]), len(x) - 1)])
 
 
-def bad_polygons(faces: list[list[int]], uv: np.ndarray) -> np.ndarray:
+def bad_polygons(faces: list[list[int]], uv: np.ndarray, margin: float = 0.0) -> np.ndarray:
     """Polygons that are mirrored (negative UV area), collapsed (zero area) or folded over themselves in UV.
     A simple polygon turns one way at all its corners but at most one (a concave quad has one reflex corner);
-    a folded one (a bow-tie) turns back at two or more."""
-    bad = []
-    k = 0
-    for fi, p in enumerate(faces):
-        q = uv[k:k + len(p)]
-        k += len(p)
-        a = np.roll(q, 1, 0) - q
-        b = np.roll(q, -1, 0) - q
-        turn = b[:, 0] * a[:, 1] - b[:, 1] * a[:, 0]  # > 0 at a left (CCW) turn
-        area = 0.5 * float((np.roll(q, 1, 0)[:, 0] * q[:, 1] - q[:, 0] * np.roll(q, 1, 0)[:, 1]).sum())
-        if area <= 1e-14 or (turn < 0).sum() >= 2:
-            bad.append(fi)
-    return np.asarray(bad, np.int64)
+    a folded one (a bow-tie) turns back at two or more. With `margin`, also polygons one rounding error away
+    from that (a corner of angle near 0 or 180 degrees next to a reflex one): moving them can fold them."""
+    sizes = np.array([len(p) for p in faces], np.int64)
+    starts = np.concatenate([[0], np.cumsum(sizes)[:-1]]).astype(np.int64)
+    uv = np.asarray(uv, np.float64)
+    bad = np.zeros(len(faces), bool)
+    for n in np.unique(sizes):  # all polygons with n corners at once
+        idx = np.flatnonzero(sizes == n)
+        q = uv[starts[idx, None] + np.arange(n)]  # (m, n, 2)
+        prev, nxt = np.roll(q, 1, 1), np.roll(q, -1, 1)
+        a, b = prev - q, nxt - q
+        turn = b[..., 0] * a[..., 1] - b[..., 1] * a[..., 0]  # > 0 at a left (CCW) turn
+        area = 0.5 * (prev[..., 0] * q[..., 1] - q[..., 0] * prev[..., 1]).sum(1)
+        if margin:  # a corner within `margin` (sine of its angle) of turning back counts as turning back
+            turn = turn / np.maximum(np.linalg.norm(a, axis=-1) * np.linalg.norm(b, axis=-1), 1e-300) - margin
+        bad[idx] = (area <= 1e-14) | ((turn < 0).sum(1) >= 2)
+    return np.flatnonzero(bad).astype(np.int64)
+
+
+def _texels(tri_uv: np.ndarray, res: int, chunk: int = 1 << 22):
+    """(triangle, texel) pairs for every texel centre inside a triangle, in chunks: texel = y * res + x. The
+    top-left rule gives a texel centre on an edge shared by two triangles to one of them only."""
+    P = np.asarray(tri_uv, np.float64) * res - 0.5  # texel centre (i, j) sits at (i + 0.5) / res
+    a, b, c = P[:, 0], P[:, 1].copy(), P[:, 2].copy()
+    sw = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0]) < 0
+    b[sw], c[sw] = P[sw, 2], P[sw, 1]  # counter-clockwise
+    x0 = np.maximum(np.ceil(P[..., 0].min(1)), 0).astype(np.int64)
+    x1 = np.minimum(np.floor(P[..., 0].max(1)), res - 1).astype(np.int64)
+    y0 = np.maximum(np.ceil(P[..., 1].min(1)), 0).astype(np.int64)
+    y1 = np.minimum(np.floor(P[..., 1].max(1)), res - 1).astype(np.int64)
+    w, h = np.maximum(x1 - x0 + 1, 0), np.maximum(y1 - y0 + 1, 0)
+    n = w * h
+    edges = [(a, b), (b, c), (c, a)]
+    tl = [(q[:, 1] < p[:, 1]) | ((q[:, 1] == p[:, 1]) & (q[:, 0] < p[:, 0])) for p, q in edges]  # own ties
+    ids = np.flatnonzero(n)
+    cum = np.cumsum(n[ids])
+    lo = 0
+    while lo < len(ids):
+        hi = max(int(np.searchsorted(cum, (cum[lo - 1] if lo else 0) + chunk, "right")), lo + 1)
+        t_ids = ids[lo:hi]
+        cnt = n[t_ids]
+        t = np.repeat(t_ids, cnt)
+        k = np.arange(int(cnt.sum())) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+        xs, ys = x0[t] + k % w[t], y0[t] + k // w[t]
+        inside = np.ones(len(t), bool)
+        for (p, q), own in zip(edges, tl):
+            pt, qt = p[t], q[t]
+            # Measured from the edge's lower end (by y, then x), so the two triangles sharing an edge get
+            # exactly opposite values, rounding included, and a texel centre near it goes to one of them only.
+            sw = own[t]
+            lo_, hi_ = np.where(sw[:, None], qt, pt), np.where(sw[:, None], pt, qt)
+            e = (hi_[:, 0] - lo_[:, 0]) * (ys - lo_[:, 1]) - (hi_[:, 1] - lo_[:, 1]) * (xs - lo_[:, 0])
+            e = np.where(sw, -e, e)
+            inside &= (e > 0) | ((e == 0) & own[t])
+        yield t[inside], ys[inside] * res + xs[inside]
+        lo = hi
 
 
 def rasterise(tri_uv: np.ndarray, res: int) -> np.ndarray:
     """How many triangles cover each texel centre (res x res, uint16). Edges shared by two triangles count
     once (top-left rule), so a clean layout has no texel above 1."""
-    cover = np.zeros((res, res), np.uint16)
-    P = tri_uv * res - 0.5  # texel centre (i, j) sits at (i + 0.5) / res
-    for a, b, c in P:
-        if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0:
-            b, c = c, b
-        x0, x1 = max(int(np.ceil(min(a[0], b[0], c[0]))), 0), min(int(np.floor(max(a[0], b[0], c[0]))), res - 1)
-        y0, y1 = max(int(np.ceil(min(a[1], b[1], c[1]))), 0), min(int(np.floor(max(a[1], b[1], c[1]))), res - 1)
-        if x0 > x1 or y0 > y1:
-            continue
-        xs, ys = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
-        inside = np.ones(xs.shape, bool)
-        for p, q in ((a, b), (b, c), (c, a)):
-            e = (q[0] - p[0]) * (ys - p[1]) - (q[1] - p[1]) * (xs - p[0])
-            top_left = (q[1] < p[1]) or (q[1] == p[1] and q[0] < p[0])  # in y-up, CCW: edges that own ties
-            inside &= (e > 0) | ((e == 0) & top_left)
-        cover[ys[inside], xs[inside]] += 1
-    return cover
+    cover = np.zeros(res * res, np.int64)
+    for _, pix in _texels(tri_uv, res):
+        cover += np.bincount(pix, minlength=res * res)
+    return cover.reshape(res, res).astype(np.uint16)
 
 
 def islands(faces: list[list[int]], uv: np.ndarray, verts: np.ndarray) -> tuple[int, float, float]:
@@ -181,21 +211,16 @@ def uv_metrics(verts: np.ndarray, faces: list[list[int]], uv: np.ndarray, res: i
     }
 
 
-def overlapping_polygons(faces: list[list[int]], uv: np.ndarray, res: int) -> np.ndarray:
-    """Polygons that share a texel centre with another polygon (see rasterise)."""
-    vt, lt, owner = split(faces, uv)
+def overlapping_polygons(faces: list[list[int]], uv: np.ndarray, res: int,
+                         verts: np.ndarray | None = None) -> np.ndarray:
+    """Polygons that share a texel centre with another polygon (see rasterise). Give `verts` to split quads
+    as uv_metrics, the bake and the export do."""
+    vt, lt, owner = split(faces, uv, verts)
     T2 = np.asarray(uv, np.float64)[lt]
     cover = rasterise(T2, res)
     hot = cover > 1
     if not hot.any():
         return np.zeros(0, np.int64)
-    out = set()
-    P = T2 * res - 0.5
-    for t, (a, b, c) in enumerate(P):
-        x0, x1 = max(int(np.ceil(min(a[0], b[0], c[0]))), 0), min(int(np.floor(max(a[0], b[0], c[0]))), res - 1)
-        y0, y1 = max(int(np.ceil(min(a[1], b[1], c[1]))), 0), min(int(np.floor(max(a[1], b[1], c[1]))), res - 1)
-        if x0 <= x1 and y0 <= y1 and hot[y0:y1 + 1, x0:x1 + 1].any():
-            one = rasterise(T2[t:t + 1], res)
-            if (hot & (one > 0)).any():
-                out.add(int(owner[t]))
-    return np.asarray(sorted(out), np.int64)
+    hot = hot.ravel()
+    tris = [t[hot[pix]] for t, pix in _texels(T2, res)]
+    return np.unique(np.asarray(owner)[np.concatenate(tris)]).astype(np.int64)
