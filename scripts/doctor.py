@@ -85,9 +85,8 @@ def main() -> int:
 
     blender = find_blender()
     bv = run([blender, "--version"]) if blender else None
-    print(f"Blender: {bv.splitlines()[0] if bv else 'not found'}")
-    if not bv:
-        missing.append("Blender")
+    # since R4 no stage runs Blender; tests and the A/B scripts use it to check our files (optional)
+    print(f"Blender: {bv.splitlines()[0] if bv else 'not found'} (tests only; the app doesn't need it)")
 
     try:
         import torch  # noqa: PLC0415  (optional: only present inside the app env)

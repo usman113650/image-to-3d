@@ -32,8 +32,8 @@ def views(tmp_path) -> list[Path]:
 
 @pytest.fixture
 def blender():
-    """The uv and bake stages run Blender. Tests that run the pipeline past retopo need it: Blender 4.5 on the
-    PC, or a Python with `pip install bpy==4.5.*` named by I23D_BLENDER (the cloud sessions)."""
+    """Blender, for tests that check our files with it (since R4 no stage runs it): Blender 4.5 on the PC, or a
+    Python with `pip install bpy==4.5.*` named by I23D_BLENDER."""
     from i23d.blender import find_blender
 
     exe = find_blender()
@@ -43,7 +43,7 @@ def blender():
 
 
 @pytest.fixture
-def home(tmp_path, monkeypatch, blender):
+def home(tmp_path, monkeypatch):
     monkeypatch.setenv("I23D_HOME", str(tmp_path / "home"))
     return tmp_path / "home"
 

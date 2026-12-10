@@ -9,50 +9,58 @@ Files (basename "asset"; one set per format asked for: glb, fbx, obj):
   asset_collision.<fmt>   the collision stage's convex pieces, named UCX_asset_00, _01, ... (no material).
   asset_<map>.png         basecolor, normal (OpenGL, +Y up), orm (occlusion R, roughness G, metal B: glTF's
                           packing), and roughness, metallic, ao on their own, for tools that want them apart.
-.glb embeds its textures (base colour, normal, ORM). .fbx is written by Blender and embeds base colour,
-roughness, metallic and normal map. .obj uses the PNGs through asset.mtl (map_Kd, map_Pr, map_Pm, map_Bump).
+.glb embeds its textures (base colour, normal, ORM). .fbx (our FBX 7.4 binary writer, fbx.py; R4, before it was
+Blender) embeds base colour, roughness, metallic and normal map. .obj uses the PNGs through asset.mtl (map_Kd,
+map_Pr, map_Pm, map_Bump). Nothing here needs Blender.
 
 Check (`check`): every .glb goes through the Khronos glTF Validator (`validator_errors` must be 0), and every
-file is imported back into Blender with its default importer (blender/check.py) and compared with what was
-written: size and position (largest corner difference, % of the diagonal), polygon count, normals (corner
-normals against the written ones), UVs (total UV area), and that each material input has its texture.
-`reimport_ok` is 1 when every file passes. Renders of the re-imported files make the review sheet.
+file is read back (readback.py: our .fbx, .glb and .obj readers) and compared with what was written: size and
+position (largest corner difference, % of the diagonal), polygon count, normals (corner normals against the
+written ones), tangents (.glb, .fbx), winding, UVs (total UV area), and that each material input has its
+texture, in the colour space the format gives it. `reimport_ok` is 1 when every file passes. Renders of the
+files as read back (raybake.render) make the review sheet.
 
-Fallback rung (R1): blender=false writes .glb and .obj without Blender: no .fbx, and the check reads each file back with trimesh
-(triangle count and bounding box) instead of Blender; the validator runs only if Node.js is there.
+Fallback rung (R1): fbx=false, reader="trimesh": .glb and .obj only, each read back with trimesh (triangle count
+and bounding box); the validator runs only if Node.js is there.
 """
 from __future__ import annotations
 
 import json
 import shutil
+import time
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
 
-from .. import blender as BL
+from .. import blender as BL  # load_mesh only (reads an .npz; doesn't run Blender)
+from .. import fbx as FBX
 from .. import gltf as G
-from .. import gltfcheck, mikk
+from .. import gltfcheck, mikk, readback
+from .. import raybake as RB
 from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 from .collision import load_hulls
 
 FORMATS = ("glb", "fbx", "obj")
-Z_UP = np.array(((1, 0, 0), (0, 0, -1), (0, 1, 0)), np.float64)  # glTF axes -> Blender axes (rows)
 MAPS = ("basecolor", "normal", "orm", "roughness", "metallic", "ao")
+FBX_MAPS = ("basecolor", "roughness", "metallic", "normal")
 
 
 class ExportParams(Params):
     basename: str = "asset"
     lods: bool = True  # write the LODs
     collision: bool = True  # write the collision pieces
-    check: bool = True  # validate the .glb files and re-import every file in Blender
-    render: bool = True  # render the re-imported files for the review sheet
+    check: bool = True  # validate the .glb files and read every file back
+    render: bool = True  # render the files as read back for the review sheet
     lod_texture_halving: bool = True  # LOD2+ in .glb/.fbx embed textures at 1/2, 1/4, ... size (min 256 px)
-    blender: bool = True  # False: the no-Blender fallback (no .fbx, trimesh re-read)
+    fbx: bool = True  # False (the fallback rung): no .fbx
+    reader: Literal["own", "trimesh"] = "own"  # read-back: our readers (full check), or trimesh (count + box)
+    validator_required: bool = True  # False (the fallback rung): no Node.js for the validator is a warning
     # checks
     max_offset_pct: float = 0.1  # size/position: largest bounding-box corner difference, % of the diagonal
-    min_normal_dot: float = 0.98  # 1st percentile of corner normal . written normal
+    min_normal_dot: float = 0.98  # 1st percentile of corner normal . written normal (and tangents the same)
 
 
 # ---------------------------------------------------------------- meshes as written
@@ -63,6 +71,7 @@ class Piece:
     def __init__(self, name, verts, sizes, corners, uv=None, normals=None, material=True):
         self.name, self.verts, self.sizes, self.corners = name, np.asarray(verts, np.float64), sizes, corners
         self.uv, self.normals, self.material = uv, normals, material
+        self.tangents = None  # per corner (x, y, z, sign), as written to .glb and .fbx
 
     @classmethod
     def from_npz(cls, name, path, normals=None, material=True):
@@ -263,11 +272,12 @@ def reread(path: Path, fmt: str, pieces: list, p: ExportParams) -> dict:
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 14  # 14: tangents from mikk.py, not Blender (R4); 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
+    version = 15  # 15: our .fbx writer and read-back, no Blender (R4); 14: tangents from mikk.py, not Blender (R4); 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
-    rungs = (Rung(".glb and .obj without Blender", {"blender": False, "render": False}),)
+    rungs = (Rung(".glb and .obj only, read back with trimesh",
+                  {"fbx": False, "reader": "trimesh", "render": False, "validator_required": False}),)
 
     def job_inputs(self, job):
         return {"formats": sorted(set(job.formats))}
@@ -277,15 +287,12 @@ class Export(Stage):
         for f in fmts:
             if f not in FORMATS:
                 raise StageError(f"unknown format {f!r}", "use glb, fbx or obj")
-        if p.blender and BL.find_blender() is None:
-            raise StageError("Blender isn't installed (it writes .fbx and re-imports the files)",
-                             "install Blender 4.5 LTS, or set I23D_BLENDER to its exe")
         warns = []
-        if not p.blender:
+        if not p.fbx and "fbx" in fmts:
             fmts = [f for f in fmts if f != "fbx"] or ["glb"]
-            warns.append(Warn("fallback_no_blender_export", "written without Blender: " + ", ".join(fmts) +
-                              " only (no .fbx), files re-read with trimesh",
-                              "retry the export once Blender works for .fbx and the full check"))
+            warns.append(Warn("fallback_no_fbx", "written as " + ", ".join(fmts) + " only (no .fbx)"
+                              + (", files read back with trimesh" if p.reader == "trimesh" else ""),
+                              "retry the export; if .fbx fails again, this is a bug in the export"))
         uvs, bake, mats = ctx.input("uv"), ctx.input("bake"), ctx.input("materials")
         lods, coll = ctx.input("lods"), ctx.input("collision")
         b = p.basename
@@ -326,8 +333,8 @@ class Export(Stage):
 
         written = []  # (file, format, [pieces as written], textured)
         ctx.progress(0.05, "writing files")
+        tangents = self._tangents(levels, work) if {"glb", "fbx"} & set(fmts) else {}
         if "glb" in fmts:
-            tangents = self._tangents(levels, work)
             for k, pc in levels:
                 name = fname(k, "glb")
                 t = tex_for(k)
@@ -364,29 +371,21 @@ class Export(Stage):
                 files[name] = name
                 written.append((name, "obj", hulls, False))
         if "fbx" in fmts:
-            jobs = []
+            ctx.progress(0.2, "writing .fbx")
+            mkw = {"metallic": float(mats.data["metallic"]), "roughness": float(mats.data["roughness"])}
             for k, pc in levels:
                 t = tex_for(k)
-                pc.save(work / f"{pc.name}.npz")
-                jobs.append({"path": str(ctx.dir / fname(k, "fbx")), "objects": [{
-                    "name": pc.name, "mesh": str(work / f"{pc.name}.npz"),
-                    "material": {"name": "asset", **{m: str(t[m]) for m in ("basecolor", "roughness", "metallic",
-                                                                              "normal")}}}]})
-                written.append((fname(k, "fbx"), "fbx", [pc], True))
+                name = fname(k, "fbx")
+                FBX.write(ctx.dir / name, [FBX.Mesh(pc.name, pc.verts, pc.sizes, pc.corners, pc.normals, pc.uv,
+                                                    tangents[k], {"name": "asset", **{m: t[m] for m in FBX_MAPS}})],
+                          **mkw)
+                files[name] = name
+                written.append((name, "fbx", [pc], True))
             if hulls:
-                objs = []
-                for h in hulls:
-                    h.save(work / f"{h.name}.npz")
-                    objs.append({"name": h.name, "mesh": str(work / f"{h.name}.npz"), "material": None})
-                jobs.append({"path": str(ctx.dir / f"{b}_collision.fbx"), "objects": objs})
-                written.append((f"{b}_collision.fbx", "fbx", hulls, False))
-            ctx.progress(0.2, "writing .fbx (Blender)")
-            try:
-                BL.run("fbx.py", {"files": jobs}, work / "fbx")
-            except BL.BlenderError as e:
-                raise StageError(str(e), "see work/fbx/fbx_log.txt in the stage folder") from None
-            for j in jobs:
-                files[Path(j["path"]).name] = Path(j["path"]).name
+                name = f"{b}_collision.fbx"
+                FBX.write(ctx.dir / name, [FBX.Mesh(h.name, h.verts, h.sizes, h.corners) for h in hulls])
+                files[name] = name
+                written.append((name, "fbx", hulls, False))
         for k in MAPS:  # after the meshes, so the first file is the asset itself
             files[f"tex_{k}"] = tex[k].name
         metrics["files"] = len(written)
@@ -410,7 +409,7 @@ class Export(Stage):
             try:
                 rep = gltfcheck.validate(glbs, work / "validator.json")
             except RuntimeError as e:
-                if p.blender:
+                if p.validator_required:
                     raise StageError(str(e), "install Node.js, or set export.check=false") from None
                 rep, verrs = {}, None
                 warns.append(Warn("not_validated", f"the .glb files weren't validated ({e})", "install Node.js"))
@@ -423,7 +422,7 @@ class Export(Stage):
                     warns.append(Warn("gltf_issues", f"{path.rsplit('/', 1)[-1]}: {r['errors']} errors, "
                                       f"{r['warnings']} warnings ({first})", "see validator.json"))
         metrics.update({"validator_errors": verrs, "validator_warnings": vwarn})
-        if not p.blender:
+        if p.reader == "trimesh":
             rows = [reread(ctx.dir / n, fmt, pieces, p) for n, fmt, pieces, _ in written]
             for rw in rows:
                 if not rw["ok"]:
@@ -434,55 +433,53 @@ class Export(Stage):
                             "offset_pct_max": max((rw["offset_pct"] for rw in rows if rw["offset_pct"] is not None), default=None)})
             return StageResult(files=files, data={"reimport": rows}, metrics=metrics, warnings=warns)
 
-        # ---- re-import in Blender
-        ctx.progress(0.55, "importing every file back into Blender")
+        # ---- read every file back
+        ctx.progress(0.55, "reading every file back")
+        t0 = time.perf_counter()
         lo, hi = lod0.verts.min(0), lod0.verts.max(0)
-        frame = np.stack([lo, hi]) @ Z_UP.T
-        frame = [frame.min(0).tolist(), frame.max(0).tolist()]
-        to_render = {fname(0, f) for f in fmts} | ({n for n, f_, _, _ in written if f_ == "glb"} if "glb" in fmts
-                                                 else {n for n, f_, _, _ in written if f_ == fmts[0]})
-        lf = "glb" if "glb" in fmts else fmts[0]
-        lod_files = {fname(k, lf) for k, _ in levels}
-        jobs = [{"path": str(ctx.dir / n), "dump": str(work / f"dump_{i}.npz"),
-                 "render": str(work / f"render_{n.replace('.', '_')}.png") if p.render and n in to_render else None,
-                 "render_wire": str(work / f"wire_{n.replace('.', '_')}.png") if p.render and n in lod_files else None,
-                 "frame_blender": frame} for i, (n, _, _, _) in enumerate(written)]
-        try:
-            r = BL.run("check.py", {"files": jobs, "render_res": 384}, work / "check")
-        except BL.BlenderError as e:
-            raise StageError(str(e), "see work/check/check_log.txt in the stage folder") from None
         diag = float(np.linalg.norm(hi - lo))
-        rows, ok_all = [], 1
-        for (n, fmt, pieces, textured), job, rec in zip(written, jobs, r["files"]):
-            row = compare(n, fmt, pieces, textured, job["dump"], rec, diag, p)
+        rows, ok_all, reads = [], 1, {}
+        for n, fmt, pieces, textured in written:
+            try:
+                dump, rec, imgs = readback.read(ctx.dir / n)
+            except Exception as e:  # noqa: BLE001  a file that can't be read is the finding
+                dump, rec, imgs = None, {"error": f"{type(e).__name__}: {e}"}, {}
+            row = compare(n, fmt, pieces, textured, dump, rec, diag, p)
             rows.append(row)
+            reads[n] = (dump, imgs)
             if not row["ok"]:
                 ok_all = 0
                 warns.append(Warn("reimport", f"{n} doesn't come back as written: {'; '.join(row['problems'])}",
-                                  "open the file in Blender and compare; this is a bug in the export"))
-        objw = sorted({k for rw in rows if rw["format"] == "obj" for k in rw.get("colorspace_wrong", [])})
-        if objw:
-            warns.append(Warn("obj_colorspace", f"Blender's OBJ importer reads the {', '.join(objw)} maps as "
-                              "colour, so they look wrong until set to Non-Color (an .mtl can't say it)",
-                              "in Blender, set those image nodes to Non-Color; or use the .glb or .fbx"))
+                                  "open the file in a 3D app and compare; this is a bug in the export"))
         (ctx.dir / "reimport.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
         metrics.update({
             "reimport_ok": ok_all, "checked": len(rows),
-            "offset_pct_max": max(rw["offset_pct"] for rw in rows if rw.get("offset_pct") is not None),
-            "normal_dot_p1_min": min(rw["normal_dot_p1"] for rw in rows if rw.get("normal_dot_p1") is not None),
-            "check_s": r.get("total_s")})
+            "offset_pct_max": max((rw["offset_pct"] for rw in rows if rw.get("offset_pct") is not None),
+                                  default=None),
+            "normal_dot_p1_min": min((rw["normal_dot_p1"] for rw in rows if rw.get("normal_dot_p1") is not None),
+                                     default=None),
+            "tangent_dot_p1_min": min((rw["tangent_dot_p1"] for rw in rows
+                                       if rw.get("tangent_dot_p1") is not None), default=None),
+            "check_s": round(time.perf_counter() - t0, 2)})
         if p.render:
-            _preview(ctx.dir / "export_preview.png", work, fmts, written, levels, hulls, lods.data["lods"], b)
+            ctx.progress(0.8, "rendering the files as read back")
+            _preview(ctx.dir / "export_preview.png", fmts, reads, levels, hulls, lods.data["lods"], b, lo, hi)
         return StageResult(files=files, data={"reimport": rows}, metrics=metrics, warnings=warns,
                            preview="export_preview.png" if p.render else None)
 
     def _tangents(self, levels, work):
         """MikkTSpace tangents per corner for each level (mikk.py, the same code the bake used), from the
-        vertex normals written to the file. The inputs and results stay in work/ for a cross-check."""
+        vertex normals written to the file, made unit length with a sign of exactly +-1 (as .glb needs; a
+        zero tangent where a decimated LOD's UVs collapse becomes any direction across the normal). The same
+        tangents go to .glb and .fbx. The inputs and results stay in work/ for a cross-check."""
         out = {}
         for k, pc in levels:
             tri = pc.tris()
-            out[k] = mikk.tangents(pc.verts, tri, np.asarray(pc.uv).reshape(-1, 3, 2), pc.normals)
+            t = np.array(mikk.tangents(pc.verts, tri, np.asarray(pc.uv).reshape(-1, 3, 2), pc.normals), np.float64)
+            n = G.unit_rows(np.asarray(pc.normals, np.float64)[pc.corners], np.array([0.0, 1.0, 0.0]))
+            t[:, :3] = G.unit_rows(t[:, :3], n)
+            t[:, 3] = np.where(t[:, 3] < 0, -1.0, 1.0)
+            out[k] = pc.tangents = t
             pc.save(work / f"tan_in_{k}.npz")
             np.save(work / f"tan_{k}.npy", out[k])
         return out
@@ -518,14 +515,24 @@ class Export(Stage):
 
 # ---------------------------------------------------------------- the re-import comparison
 
-def compare(name, fmt, pieces, textured, dump_path, rec, diag, p: ExportParams) -> dict:
+class _Dump(dict):
+    """A read-back dump held in memory, read like the .npz Blender's check wrote."""
+
+    @property
+    def files(self):
+        return list(self.keys())
+
+
+def compare(name, fmt, pieces, textured, dump, rec, diag, p: ExportParams) -> dict:
+    """What came back (`dump`: a dict from readback.read, or an .npz path; `rec`: its objects and material
+    inputs) against what was written."""
     row = {"file": name, "format": fmt, "problems": []}
     prob = row["problems"]
     if "error" in rec:
         prob.append(f"import failed: {rec['error']}")
         row["ok"] = False
         return row
-    d = np.load(dump_path)
+    d = _Dump(dump) if isinstance(dump, dict) else np.load(dump)
     n = int(d["n"])
     row["objects"] = rec["objects"]
     if n != len(pieces):
@@ -563,6 +570,18 @@ def compare(name, fmt, pieces, textured, dump_path, rec, diag, p: ExportParams) 
         row["normal_dot_p1"] = round(float(np.percentile(dots, 1)), 4)
         if row["normal_dot_p1"] < p.min_normal_dot:
             prob.append(f"normals differ (1st percentile dot {row['normal_dot_p1']})")
+        # tangents, corner for corner (the file keeps the written triangles in order), and their sign
+        tw = getattr(pc, "tangents", None)
+        if "t0" in d.files and tw is not None and len(d["t0"]) == len(tw) and len(C) == len(tw):
+            tr = np.asarray(d["t0"], np.float64)
+            a = tr[:, :3] / np.maximum(np.linalg.norm(tr[:, :3], axis=1, keepdims=True), 1e-30)
+            row["tangent_dot_p1"] = round(float(np.percentile((a * tw[:, :3]).sum(1), 1)), 4)
+            if row["tangent_dot_p1"] < p.min_normal_dot:
+                prob.append(f"tangents differ (1st percentile dot {row['tangent_dot_p1']})")
+            if tr.shape[1] == 4:
+                row["tangent_sign_ok_pct"] = round(100 * float((np.sign(tr[:, 3]) == np.sign(tw[:, 3])).mean()), 2)
+                if row["tangent_sign_ok_pct"] < 99.9:
+                    prob.append(f"tangent sign differs on {100 - row['tangent_sign_ok_pct']:.2f} % of corners")
         # winding: each polygon's geometric normal agrees with its corner normals. Newell's normal (sum over the
         # polygon's edges), not three corners: a non-planar quad's first three corners can face anywhere
         s = d["s0"]
@@ -590,9 +609,10 @@ def compare(name, fmt, pieces, textured, dump_path, rec, diag, p: ExportParams) 
         empty = [k for k, v in ins.items() if v["size"][0] == 0]
         if empty:
             prob.append(f"texture on {', '.join(empty)} doesn't load")
-        # colour for Base Color, raw data for the rest. An .mtl can't say which, and Blender's OBJ importer
-        # reads them all as colour: that is reported (row["colorspace_wrong"]) but doesn't fail the file.
-        wrong = sorted(k for k, v in ins.items() if (v["colorspace"] == "sRGB") != (k == "Base Color"))
+        # colour for Base Color, raw data for the rest, where the format says (an .mtl can't: None). From an .obj a
+        # wrong one is reported (row["colorspace_wrong"]) but doesn't fail the file.
+        wrong = sorted(k for k, v in ins.items() if v.get("colorspace") is not None
+                       and (v["colorspace"] == "sRGB") != (k == "Base Color"))
         row["colorspace_wrong"] = wrong
         if wrong and fmt != "obj":
             prob.append(f"{', '.join(wrong)} read with the wrong colour space")
@@ -610,29 +630,97 @@ def _uv_area(uv, sizes):
     return 0.5 * tot
 
 
-def _preview(path, work, fmts, written, levels, hulls, lod_rows, b):
-    """Row 1: LOD0 re-imported from each format. Row 2: the LODs with their triangle edges (from .glb, else the
-    first format).
-    Row 3: the collision pieces."""
+def _corner_mesh(d, i=0):
+    """Object i of a read-back dump as triangles over its corners (polygons fanned): positions, triangles,
+    corner normals, UVs (t, 3, 2) and tangents (3t, 4), for raybake.render."""
+    s = np.asarray(d[f"s{i}"], np.int64)
+    starts = np.concatenate([[0], np.cumsum(s)[:-1]])
+    T = np.concatenate([np.stack([starts[s > k + 2], starts[s > k + 2] + k + 1, starts[s > k + 2] + k + 2], 1)
+                        for k in range(int(s.max(initial=3)) - 2)]) if len(s) else np.zeros((0, 3), np.int64)
+    V = np.asarray(d[f"v{i}"], np.float64)[np.asarray(d[f"c{i}"], np.int64)]
+    N = np.asarray(d[f"n{i}"], np.float64) if f"n{i}" in d else None
+    uv = np.asarray(d[f"uv{i}"], np.float64)[T] if f"uv{i}" in d else None
+    tan = None
+    if uv is not None and N is not None:
+        t = d.get(f"t{i}")
+        if t is not None and np.asarray(t).shape[1] == 4:
+            tan = np.asarray(t, np.float64)[T].reshape(-1, 4)
+        else:  # .obj carries none: MikkTSpace from what was read, as an importer would
+            tan = mikk.tangents(V, T, uv, N)
+    return V, T, N, uv, tan
+
+
+def _wire(rgba, depth, view, V, T, radius):
+    """Draw the visible triangle edges over a render: an edge shows where its points lie on the rendered
+    surface (depth within 1.5 % of the radius)."""
     from PIL import ImageDraw
 
-    t = 300
+    E = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0)
+    im = Image.fromarray(rgba)
+    dr = ImageDraw.Draw(im)
+    res = rgba.shape[0]
+    vis = np.zeros(len(E), np.int64)
+    for f in (0.25, 0.5, 0.75):
+        P = V[E[:, 0]] * (1 - f) + V[E[:, 1]] * f
+        xy, _ = view.project(P)
+        x, y = np.clip(xy[:, 0].astype(np.int64), 0, res - 1), np.clip(xy[:, 1].astype(np.int64), 0, res - 1)
+        dz = depth[y, x]
+        vis += (dz > 0) & (np.abs(dz - np.linalg.norm(P - view.pos, axis=1)) < 0.015 * radius)
+    xy, _ = view.project(V)
+    for a, c in E[vis >= 2]:
+        dr.line([tuple(xy[a]), tuple(xy[c])], fill=(30, 30, 30, 255), width=1)
+    return np.asarray(im)
 
-    def tile(n, kind="render"):
-        f = work / f"{kind}_{n.replace('.', '_')}.png"
-        if not f.exists():
+
+def _preview(path, fmts, reads, levels, hulls, lod_rows, b, lo, hi):
+    """Row 1: LOD0 as read back from each format, textured. Row 2: the LODs with their triangle edges (from
+    .glb, else the first format). Row 3: the collision pieces. Rendered with raybake.render, front 3/4 view."""
+    from PIL import ImageDraw
+
+    t, res = 300, 384
+    centre, radius = (lo + hi) / 2, float(np.linalg.norm(hi - lo)) / 2
+    view = RB.View(centre, radius, 35, 20, res)
+
+    def png(data):
+        try:
+            import io
+
+            return np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
+        except Exception:  # noqa: BLE001  no image: render without it
             return None
-        im = Image.open(f).convert("RGBA").resize((t, t))
+
+    def tile(n, kind):
+        dump, imgs = reads.get(n, (None, {}))
+        if dump is None:
+            return None
+        d = _Dump(dump)
+        if kind == "render":
+            V, T, N, uv, tan = _corner_mesh(d)
+            nmap = png(imgs.get("Normal", b"")) if tan is not None else None
+            rgba, _ = RB.render(view, V, T, N if N is not None else _flat_normals(V, T), tan, uv, nmap,
+                                basecolor=png(imgs.get("Base Color", b"")))
+        else:  # clay with edges: all objects together
+            Vs, Ts, Ns, off = [], [], [], 0
+            for i in range(int(d["n"])):
+                V, T, N, _, _ = _corner_mesh(d, i)
+                Vs.append(V)
+                Ts.append(T + off)
+                Ns.append(N if N is not None else _flat_normals(V, T))
+                off += len(V)
+            V, T = np.concatenate(Vs), np.concatenate(Ts)
+            rgba, depth = RB.render(view, V, T, np.concatenate(Ns))
+            rgba = _wire(rgba, depth, view, V, T, radius)
+        im = Image.fromarray(rgba, "RGBA").resize((t, t), Image.LANCZOS)
         bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
         return Image.alpha_composite(bg, im).convert("RGB")
 
     lf = "glb" if "glb" in fmts else fmts[0]
     tris = {0: int(len(levels[0][1].corners) // 3), **{r["k"]: r["tris"] for r in lod_rows}}
-    rows = [[(f"{b}.{f} in Blender", f"{b}.{f}", "render") for f in fmts],
+    rows = [[(f"{b}.{f} as read back", f"{b}.{f}", "render") for f in fmts],
             [(f"LOD{k}: {tris.get(k, '?')} triangles", f"{b}.{lf}" if k == 0 else f"{b}_LOD{k}.{lf}", "wire")
              for k, _ in levels]]
     if hulls:
-        rows.append([(f"collision: {len(hulls)} convex pieces", f"{b}_collision.{lf}", "render")])
+        rows.append([(f"collision: {len(hulls)} convex pieces", f"{b}_collision.{lf}", "wire")])
     cols = max(len(r) for r in rows)
     sheet = Image.new("RGB", (cols * t, len(rows) * (t + 20)), "white")
     dr = ImageDraw.Draw(sheet)
@@ -643,3 +731,13 @@ def _preview(path, work, fmts, written, levels, hulls, lod_rows, b):
                 sheet.paste(im, (j * t, i * (t + 20) + 20))
             dr.text((j * t + 6, i * (t + 20) + 4), label, fill="black")
     sheet.save(path, optimize=True)
+
+
+def _flat_normals(V, T):
+    """Per-vertex normals from the faces around (for pieces read back without normals: the collision)."""
+    P = V[T]
+    fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    acc = np.zeros_like(V)
+    for k in range(3):
+        np.add.at(acc, T[:, k], fn)
+    return acc / np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-30)
