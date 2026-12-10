@@ -135,7 +135,13 @@ def test_simplified_hull_still_contains_every_point():
     assert h.volume < 2.0 * ConvexHull(p).volume  # contains the points without being much bigger
 
 
-def test_all_formats_with_lods_and_collision_reimport(views, home):
+def test_all_formats_with_lods_and_collision_reimport(views, home, monkeypatch):
+    from i23d import blender as BL
+
+    def no_blender(*a, **k):
+        raise AssertionError("a stage ran Blender")
+
+    monkeypatch.setattr(BL, "run", no_blender)  # R4: nothing in the app runs Blender
     ev = []
     last = Pipeline().run(Job(images=views, size="90 cm tall", params={"generate": {"model": "placeholder"},
                                                                        "bake": {"ao_samples": 8}},
@@ -146,6 +152,7 @@ def test_all_formats_with_lods_and_collision_reimport(views, home):
     assert lo["lod0_tris"] > lo["lod1_tris"] > lo["lod2_tris"] > lo["lod3_tris"] and lo["err_ratio"] <= 1
     assert co["covered_pct"] >= 98 and co["max_hull_verts"] <= 64
     assert ex["validator_errors"] == 0 and ex["validator_warnings"] == 0 and ex["reimport_ok"] == 1
+    assert ex["tangent_dot_p1_min"] >= 0.98 and ex["normal_dot_p1_min"] >= 0.98
     out = home / "runs" / "00_front"
     for f in ("asset", "asset_LOD1", "asset_LOD3", "asset_collision"):
         for fmt in ("glb", "fbx", "obj"):

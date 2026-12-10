@@ -111,6 +111,7 @@ def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
         row.update({"exp_val_err": x.get("validator_errors"), "exp_val_warn": x.get("validator_warnings"),
                     "exp_reimport_ok": x.get("reimport_ok"), "exp_files": x.get("checked"),
                     "exp_offset": x.get("offset_pct_max"), "exp_ndot": x.get("normal_dot_p1_min"),
+                    "exp_tdot": x.get("tangent_dot_p1_min"), "exp_check_s": x.get("check_s"),
                     "exp_dir": dirs["export"], "exp_warnings": warns["export"],
                     "lod_warnings": warns.get("lods"), "coll_warnings": warns.get("collision")})
     return row

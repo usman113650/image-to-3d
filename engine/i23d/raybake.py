@@ -314,11 +314,11 @@ class View:
         return np.stack([x, y], 1), z
 
 
-def render(view: View, V, T, N, tan=None, uv=None, nmap=None, albedo: float = 0.6):
+def render(view: View, V, T, N, tan=None, uv=None, nmap=None, albedo: float = 0.6, basecolor=None):
     """Grey clay under one sun and a uniform sky (Lambert), no shadows. Returns (rgba uint8 (H, W, 4),
     depth float32 (H, W): distance from the camera to the surface at each pixel centre, 0 where empty).
     With tan/uv/nmap (corner tangents, corner UVs (t, 3, 2), normal map uint8) the normal map is applied
-    as a glTF viewer does."""
+    as a glTF viewer does. With uv and basecolor (sRGB uint8 image) the clay takes the map's colour."""
     from .texture import bilinear, linear_to_srgb
 
     V = np.asarray(V, np.float64)
@@ -335,23 +335,34 @@ def render(view: View, V, T, N, tan=None, uv=None, nmap=None, albedo: float = 0.
     w = b / z[tv]
     w /= w.sum(1, keepdims=True)  # perspective-correct barycentrics
     n = _unit((w[:, :, None] * np.asarray(N, np.float64)[tv]).sum(1))
+    orig = np.nonzero(keep)[0][t]
+    uvp = None
+    if uv is not None and (nmap is not None or basecolor is not None):
+        uvp = (w[:, :, None] * np.asarray(uv, np.float64).reshape(-1, 3, 2)[orig]).sum(1)
     if nmap is not None:
-        orig = np.nonzero(keep)[0][t]
         tc = np.asarray(tan, np.float64).reshape(-1, 3, 4)[orig]
         tg = (w[:, :, None] * tc[:, :, :3]).sum(1)
         tg = _unit(tg - n * (n * tg).sum(1, keepdims=True))
         s = np.where((w * tc[:, :, 3]).sum(1) < 0, -1.0, 1.0)
         bt = _unit(s[:, None] * np.cross(n, tg))
-        uvp = (w[:, :, None] * np.asarray(uv, np.float64).reshape(-1, 3, 2)[orig]).sum(1)
         h = nmap.shape[0]
         c = bilinear(nmap.astype(np.float64) / 255, np.stack([uvp[:, 0] * h, (1 - uvp[:, 1]) * h], 1))
         c = c * 2 - 1
         n = _unit(tg * c[:, :1] + bt * c[:, 1:2] + n * c[:, 2:3])
     P = (w[:, :, None] * V[tv]).sum(1)
-    lin = albedo * (3.0 / math.pi * np.maximum((n * view.light).sum(1), 0) + 0.25)
+    shade = 3.0 / math.pi * np.maximum((n * view.light).sum(1), 0) + 0.25
+    if basecolor is not None and uvp is not None:
+        from .texture import srgb_to_linear
+
+        h, wd = basecolor.shape[:2]
+        c = bilinear(np.asarray(basecolor, np.float64)[..., :3] / 255,
+                     np.stack([uvp[:, 0] * wd, (1 - uvp[:, 1]) * h], 1))
+        lin = srgb_to_linear(c) * shade[:, None]
+    else:
+        lin = (albedo * shade)[:, None]
     g = np.round(linear_to_srgb(lin) * 255).astype(np.uint8)
     rgba = np.zeros((view.res, view.res, 4), np.uint8)
-    rgba[m, :3] = g[:, None]
+    rgba[m, :3] = g
     rgba[m, 3] = 255
     depth = np.zeros((view.res, view.res), np.float32)
     depth[m] = np.linalg.norm(P - view.pos, axis=1)

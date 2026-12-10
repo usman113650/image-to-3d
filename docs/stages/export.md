@@ -7,8 +7,11 @@
 
 * `.glb`: our own writer (`engine/i23d/gltf.py`), the baked triangles with the bake's normals and MikkTSpace
   tangents (`mikk.py`, the code the bake used, so every viewer reads the normal map as baked), textures embedded.
-* `.fbx`: written by Blender (`blender/fbx.py`), same triangles, normals as custom normals, textures embedded,
-  -Z forward / Y up with unit scaling.
+* `.fbx`: our FBX 7.4 binary writer (`engine/i23d/fbx.py`, R4; before, Blender wrote it), same triangles,
+  normals per corner, the same MikkTSpace tangents and binormals as the `.glb`, base colour, roughness, metal
+  and normal map embedded and linked to the material's Phong slots the way Blender's exporter does
+  (DiffuseColor, ShininessExponent, ReflectionFactor, NormalMap). Axes and units as `.glb`: Y up, front +Z,
+  1 unit = 1 m, said in the file's GlobalSettings, so no object carries a rotation.
 * `.obj` + `.mtl`: LOD0 as the editable quads, with normals; LODs as triangles; `map_Kd/Pr/Pm/Bump`.
 
 Collapsed or folded-over triangles (a pair on the same three corners, seen on the drill) are dropped before
@@ -19,19 +22,25 @@ Since R1 LOD0 and its quads get the same split: where the mesh folds, the bake's
 folded faces whatever the normal map says (AI-set binoculars on the quad-dominant fallback: 1 % of LOD0 failed
 the winding check).
 
-**Check.** Every `.glb` through the Khronos glTF Validator (vendored, needs Node.js): gate 0 errors. Every
-file imported back into Blender with its default importer and compared with what was written: bounding box
-(≤ 0.1 % of the diagonal), polygon count, corner normals (1st percentile dot ≥ 0.98), winding, UV area,
-and a texture with the right colour space on Base Color, Roughness, Metallic and Normal. Gate: all files
-pass. The review sheet renders the re-imported files: LOD0 per format, the LODs with edges, the collision.
+**Check.** Every `.glb` through the Khronos glTF Validator (vendored, needs Node.js until R4's last PR): gate 0
+errors. Every file read back with our own readers (`engine/i23d/readback.py`: `.fbx` through `fbx.py`'s parser,
+`.glb`, `.obj` + `.mtl`) and compared with what was written: bounding box (≤ 0.1 % of the diagonal), polygon
+count, corner normals and tangents (1st percentile dot ≥ 0.98, same bitangent sign), winding, UV area, and a
+texture on Base Color, Roughness, Metallic and Normal in the colour space the format gives it. Gate: all files
+pass. The review sheet renders the files as read back (`raybake.render`, textured with the normal map): LOD0
+per format, the LODs with edges, the collision. No Blender: it is used only in tests and `scripts/r4/fbx_ab.py`,
+which import every `.fbx` with Blender's importer and with ufbx as independent checks.
 
-**Current number** (2026-12-04, PC, Blender 4.5.10, 10 objects × 15 files): 0 validator errors and 0
-warnings, all 150 files re-import, worst bounding-box offset 0.0 %, normal dot 1.0. Export takes about 10 s
-per object.
+**Current number** (2026-12-10, PC, 10 objects × 15 files): all 150 files read back as written (offset 0 %,
+normal and tangent p1 dot 1.0); Blender's importer and ufbx read all 50 `.fbx` with the same polygon and vertex
+counts and the same 4 texture slots as Blender's own writer. Stage time 102 s → 37 s for the 10 objects (the
+read-back check 53 s → 5 s); `.fbx` files are 1–18 % larger, collision files 25–33 % smaller.
 
-**Limits.** Blender's OBJ importer reads the normal, roughness and metal maps as colour (an `.mtl` can't say
-otherwise), so a `.obj` looks wrong in Blender until those nodes are set to Non-Color: a warning, not a
-failure. Only Blender was tested as the importer; Unity, Unreal and Godot are not checked yet. LODs are
-separate files; engines that want one file with LOD groups need a combined export (not built).
+**Limits.** The roughness and metal maps ride on Phong slots (ShininessExponent, ReflectionFactor) as Blender's
+FBX exporter does; Blender reads them back as roughness and metal, other apps may not (FBX has no PBR slots
+every app agrees on: use the `.glb` for PBR). An `.mtl` can't say a map is data, so some importers (Blender's
+OBJ importer) read the normal, roughness and metal maps as colour. Only Blender and ufbx were tested as
+importers; Unity, Unreal and Godot (Autodesk's FBX SDK) are not checked yet. LODs are separate files; engines
+that want one file with LOD groups need a combined export (not built).
 
-**Fallbacks (R1).** If the stage fails it runs again on its next rung: .glb and .obj without Blender: no .fbx, files read back with trimesh, validator only if Node.js is there. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.
+**Fallbacks (R1).** If the stage fails it runs again on its next rung: .glb and .obj only (no .fbx), files read back with trimesh, validator only if Node.js is there. A missed gate no longer stops the job; it becomes a quality flag in `quality.md`, with the next rung offered as a retry.
