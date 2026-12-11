@@ -1,4 +1,5 @@
-"""Running Blender headless for the stages that need it (uv, bake).
+"""Running Blender headless, for tests and scripts/ only: since R4 no stage runs Blender. It reads our files
+back with Blender's own importers (check.py) and computes Blender's tangents (tangents.py) as independent checks.
 
 Each call is one Blender process: `blender -b --factory-startup --python <script> -- <job.json>`. The job file
 names its inputs and outputs; meshes cross as .npz (vertices, polygon sizes, polygon corners, and per-corner
@@ -14,17 +15,15 @@ import json
 import os
 import shutil
 import subprocess
-import time
 from pathlib import Path
 
 import numpy as np
 
-from .. import resources as R
+from i23d import resources as R
 
 SCRIPTS = Path(__file__).parent
 DEFAULT = r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe"
 TIMEOUT_S = 1800
-CALLS: list[tuple[str, float]] = []  # (script, wall seconds) of each call; the pipeline reads and clears it per stage
 
 
 class BlenderError(Exception):
@@ -55,13 +54,10 @@ def run(script: str, job: dict, work: Path, timeout: int = TIMEOUT_S) -> dict:
     else:
         cmd = [exe, "-b", "--factory-startup", "-t", str(R.threads()), "--python-exit-code", "1", "--python", path,
                "--", str(jp)]
-    t = time.perf_counter()
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **R.popen_kwargs())
     except subprocess.TimeoutExpired:
         raise BlenderError(f"Blender took longer than {timeout} s on {script}") from None
-    finally:
-        CALLS.append((Path(script).stem, round(time.perf_counter() - t, 2)))
     log = work / f"{Path(script).stem}_log.txt"
     log.write_text(p.stdout + p.stderr, encoding="utf-8", errors="replace")
     res = Path(job["result"])
@@ -71,4 +67,4 @@ def run(script: str, job: dict, work: Path, timeout: int = TIMEOUT_S) -> dict:
     return json.loads(res.read_text(encoding="utf-8"))
 
 
-from ..meshio import load_mesh, save_mesh  # noqa: E402,F401  (kept here for the stages that still use them)
+from i23d.meshio import load_mesh, save_mesh  # noqa: E402,F401  (for the scripts)

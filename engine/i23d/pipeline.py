@@ -33,7 +33,6 @@ from typing import Callable
 
 from pydantic import ValidationError
 
-from . import blender as BL
 from .cache import Cache, stage_key
 from .job import Job
 from .stage import Cancelled, Context, Output, Stage, StageError, StageResult
@@ -100,7 +99,6 @@ class Pipeline:
         for i, stage in enumerate(todo):
             emit({"type": "stage_start", "stage": stage.id, "index": i, "total": len(todo)})
             t0 = time.perf_counter()
-            BL.CALLS.clear()
             try:
                 params = resolve_params(stage, job)
             except StageError as e:
@@ -152,13 +150,12 @@ class Pipeline:
             done[stage.id] = Output(stage.id, d, result, key)
             seconds = round(time.perf_counter() - t0, 2)
             warnings = [w.__dict__ for w in result.warnings]
-            blender = [list(c) for c in BL.CALLS]  # Blender processes this stage started: [script, seconds]
             report[stage.id] = {"version": stage.version, "key": key[:24], "cached": cached, "seconds": seconds,
-                                "blender": blender, "metrics": result.metrics, "warnings": warnings, "dir": str(d),
+                                "metrics": result.metrics, "warnings": warnings, "dir": str(d),
                                 "rung": rung or None, "failed_rungs": [
                                     {"rung": r or "normal", "error": m, "fix": f, **({"trace": t} if t else {})}
                                     for r, m, f, t in failures]}
-            emit({"type": "stage_done", "stage": stage.id, "cached": cached, "seconds": seconds, "blender": blender,
+            emit({"type": "stage_done", "stage": stage.id, "cached": cached, "seconds": seconds,
                   "metrics": result.metrics, "warnings": warnings, "dir": str(d), "rung": rung or None})
             inner = [w for w in result.warnings if w.code.startswith("fallback_")]
             name = stage.title or stage.id

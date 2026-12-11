@@ -20,7 +20,9 @@ where decimation joined the two sides of a thin wall (a knife edge, seen on a ti
 each side keeps a normal that faces its own way (M10; before, the can's LOD2/LOD3 failed the winding check).
 Since R1 LOD0 and its quads get the same split: where the mesh folds, the bake's normal faces away from the
 folded faces whatever the normal map says (AI-set binoculars on the quad-dominant fallback: 1 % of LOD0 failed
-the winding check).
+the winding check). Since R4 (v17) the split repeats until every corner agrees with its face, and a corner still
+left after 8 rounds gets a vertex of its own: one round could leave 0.6–1.2 % of LOD1–3 wrong where meshoptimizer
+folds a layer over another (AI-set lantern, megaphone, blowtorch, binoculars).
 
 **Check.** Every `.glb` through the Khronos glTF Validator's native Windows build (`gltf_validator.exe`,
 Apache-2.0, 5.5 MB, downloaded by `setup.ps1` to `C:\i23d\tools\gltf_validator`; `engine/i23d/gltfcheck.py`;
@@ -43,6 +45,9 @@ counts and the same 4 texture slots as Blender's own writer. Stage time 102 s �
 read-back check 53 s → 5 s); `.fbx` files are 1–18 % larger, collision files 25–33 % smaller. The 50 `.glb`: same error codes from
 the native validator, Node's and ours on all 50 and on 220 broken files (10 objects × 22 breaks, all caught by
 each); checking them takes 0.6 s native, 0.1 s ours, 1.7 s with Node.
+
+R4 acceptance (2026-12-10, `out/r4/final/`, Blender and Node made unreachable to the app): regression set
+10/10, AI-like set 35/35 with 4 views and 35/35 with one image exported and read back, 0 glTF errors.
 
 **Limits.** The roughness and metal maps ride on Phong slots (ShininessExponent, ReflectionFactor) as Blender's
 FBX exporter does; Blender reads them back as roughness and metal, other apps may not (FBX has no PBR slots

@@ -25,8 +25,9 @@ from PIL import Image, ImageDraw
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "engine"))
+sys.path.insert(0, str(REPO / "engine" / "tests"))  # blender_tools: Blender as a test tool
 
-from i23d import blender as BL  # noqa: E402
+import blender_tools as BL  # noqa: E402
 from i23d import mikk  # noqa: E402
 from i23d import raybake as RB  # noqa: E402
 from i23d.stages import bake as BK  # noqa: E402

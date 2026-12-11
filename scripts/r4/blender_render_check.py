@@ -1,22 +1,26 @@
 """Blender script (test tool only): the old bake check's Cycles renders for a given normal map, so a ray-cast
-bake can be judged by the same check the Blender bake was. Reuses render_views from engine/i23d/blender/bake.py.
+bake can be judged by the same check the Blender bake was. Reuses render_views from the old Blender bake
+script, read from git (removed from the app in R4 PR 6; last at 1de45f5:engine/i23d/blender/bake.py).
 
   blender -b --factory-startup --python scripts/r4/blender_render_check.py -- job.json
   job: {"low": low.npz, "high": high.npz, "normal": normal.png, "out_dir": dir, "views": [[az, el], ...],
         "view_res": 384, "low_normals": .npy (optional: custom normals, glTF axes)}
 """
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 import bpy
 import numpy as np
 
-src = Path(__file__).resolve().parents[2] / "engine" / "i23d" / "blender" / "bake.py"
-code = src.read_text(encoding="utf-8")
+REPO = Path(__file__).resolve().parents[2]
+src = "1de45f5:engine/i23d/blender/bake.py"
+code = subprocess.run(["git", "-C", str(REPO), "show", src], capture_output=True, text=True, encoding="utf-8",
+                      check=True).stdout
 code = code[: code.rindex("\nmain()")]  # the functions only
 ns = {"__name__": "bake_lib"}
-exec(compile(code, str(src), "exec"), ns)
+exec(compile(code, src, "exec"), ns)
 
 job = json.loads(open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8").read())
 for o in list(bpy.data.objects):

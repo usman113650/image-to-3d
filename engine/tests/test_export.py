@@ -146,19 +146,14 @@ def test_simplified_hull_still_contains_every_point():
 
 
 def test_all_formats_with_lods_and_collision_reimport(views, home, monkeypatch):
-    from i23d import blender as BL
+    real_run, real_popen = subprocess.run, subprocess.Popen
 
-    def no_blender(*a, **k):
-        raise AssertionError("a stage ran Blender")
+    def guard(argv):  # R4: nothing in the app runs Blender or Node.js
+        name = Path(str(argv[0] if isinstance(argv, (list, tuple)) else argv).split()[0]).stem.lower()
+        assert "node" not in name and "blender" not in name, f"a stage ran {name}"
 
-    monkeypatch.setattr(BL, "run", no_blender)  # R4: nothing in the app runs Blender
-    real_run = subprocess.run
-
-    def no_node(argv, *a, **k):  # R4: nothing in the app runs Node.js
-        assert "node" not in Path(str(argv[0])).stem.lower(), "a stage ran Node"
-        return real_run(argv, *a, **k)
-
-    monkeypatch.setattr(subprocess, "run", no_node)
+    monkeypatch.setattr(subprocess, "run", lambda argv, *a, **k: (guard(argv), real_run(argv, *a, **k))[1])
+    monkeypatch.setattr(subprocess, "Popen", lambda argv, *a, **k: (guard(argv), real_popen(argv, *a, **k))[1])
     ev = []
     last = Pipeline().run(Job(images=views, size="90 cm tall", params={"generate": {"model": "placeholder"},
                                                                        "bake": {"ao_samples": 8}},
@@ -221,3 +216,20 @@ def test_split_folds_never_writes_a_zero_normal():
     pc = Piece("lod", V, np.full(2, 3, np.int32), tri.ravel(), np.zeros((6, 2)), N)
     pc.split_folds()
     assert (np.abs(np.linalg.norm(pc.normals, axis=1) - 1) < 1e-5).all()
+
+
+def test_split_folds_repeats_until_every_corner_agrees():
+    """The corners moved off a vertex can face more than 90 degrees apart, and the area-weighted sum leans to the
+    big face: one round left 0.6-0.8 % of polygons facing away on AI-set LOD3s (lantern, megaphone, blowtorch)."""
+    V = np.array([[0, 0, 0], [10, 0, 0], [0, 10, 0],   # big triangle facing +z
+                  [0, 1, 0], [1, 0, 0.1]], np.float64)  # small one facing about -z, sharing vertex 0
+    tri = np.array([[0, 1, 2], [0, 3, 4]])
+    N = np.array([[-1, 0, 0], [0, 0, 1], [0, 0, 1], [0.1, 0, -1], [0.1, 0, -1]], np.float64)
+    N /= np.linalg.norm(N, axis=1, keepdims=True)  # vertex 0's normal belongs to neither face
+    pc = Piece("lod", V, np.full(2, 3, np.int32), tri.ravel(), np.zeros((6, 2)), N)
+    once = Piece("lod", V.copy(), np.full(2, 3, np.int32), tri.ravel(), np.zeros((6, 2)), N.copy())
+    once._split_once()
+    assert once._bad_corners()[0].any()  # what one round left
+    assert pc.split_folds() >= 2
+    assert not pc._bad_corners()[0].any()
+    assert np.allclose(pc.verts[pc.tris()], V[tri])

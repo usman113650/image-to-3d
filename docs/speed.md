@@ -12,7 +12,7 @@ hours. Measured traces: `docs/speed/base/mem1..3`.
 * Lean model load (`generators/hunyuan.py`): weights memory-mapped and assigned in place on the meta device,
   kept in fp16 in RAM and cast to fp32 only on the GPU (exact; same mesh, byte for byte), no unused VAE.
 * After generate the model is dropped unless 8 GB of RAM is still free (`stages/generate.py`).
-* `resources.py`: worker, Blender, remesher and Node run below normal priority; numeric libraries and Blender
+* `resources.py`: worker and the programs it starts run below normal priority; numeric libraries
   use all but 4 hardware threads (`I23D_THREADS`, `I23D_PRIORITY`).
 * The worker exits when its parent is gone. The app preloads the model when it opens and when images are added.
 * Collision: lighter CoACD search (82 → 35 s mean, still 100 % covered). UV packer: one FFT of the grid per
@@ -26,3 +26,8 @@ retopo, bake, LOD and export numbers unchanged; UV fill 0.654 → 0.667.
 
 **Open.** UV packing is the slowest finishing stage (school chair 132 s). Disk paging peaks during the model
 read (~80 k pages/s for a few seconds) [unverified cause: the memory-mapped weight file]. No installer yet.
+
+**R4, no Blender or Node** (PC, 2026-12-10, regression set, fresh cache, `out/r4/final/table.md`): uv 55.7 →
+19.7 s mean, bake 17.6 → 9.4 s, lods 5.8 → 3.8 s, export 10.2 → 3.8 s (pre-R4 = each R4 PR's run with
+Blender); the four stages together about 89 → 37 s per asset. Whole run 207 s mean (132–292 s).
+Collision (30 s) and generate (86 s) are now the slowest stages.

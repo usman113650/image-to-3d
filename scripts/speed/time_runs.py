@@ -61,7 +61,8 @@ def breakdown() -> dict:
             steps = {"error": (p.stdout + p.stderr)[-800:]}
         out[repo] = {"wall_s": wall, **steps}
         print(repo, out[repo], flush=True)
-    from i23d import blender as BL
+    sys.path.insert(0, str(REPO / "engine" / "tests"))
+    import blender_tools as BL
 
     exe = BL.find_blender()
     if exe and "python" not in Path(exe).name.lower():
