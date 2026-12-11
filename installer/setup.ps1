@@ -98,8 +98,13 @@ if (Test-Path $Py) {
     Say ($pk -eq "ok") "App packages" ""
     if ($pk -ne "ok") {
         $missing += "packages"
-        if ($uv -and (Ask "Install the app's Python packages (about 600 MB)?")) {
-            & $uv pip install --python $Py -c "$Root\constraints.txt" --extra-index-url $TorchIndex -r "$App\requirements.lock.txt"
+        # meshoptimizer has no Windows wheel on PyPI: the installer ships one in $App\wheels, and setup takes
+        # it only as a wheel, so it never needs a C++ compiler.
+        $mw = Get-ChildItem "$App\wheels\meshoptimizer-*-cp312-*-win_amd64.whl" -ErrorAction SilentlyContinue
+        if (-not $mw) {
+            Write-Host "          the meshoptimizer wheel is missing from $App\wheels; reinstall Image to 3D"
+        } elseif ($uv -and (Ask "Install the app's Python packages (about 600 MB)?")) {
+            & $uv pip install --python $Py -c "$Root\constraints.txt" --extra-index-url $TorchIndex --find-links "$App\wheels" --only-binary meshoptimizer -r "$App\requirements.lock.txt"
             Check "package install"
         }
     }

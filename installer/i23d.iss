@@ -1,11 +1,12 @@
 ; Inno Setup script for Image to 3D (https://jrsoftware.org/isinfo.php). Build with installer\build.ps1.
 ; Installs the app (engine code + built UI + launcher) per user, adds Start menu / desktop icons that open the
 ; app in its own window, and runs setup.ps1 to check (and, with a yes for each, download) the heavy parts:
-; Python env, shape models, AutoRemesher, all under C:\i23d (no Blender or Node.js since R4).
+; Python env, shape models, AutoRemesher, glTF Validator, all under C:\i23d (no Blender or Node.js since R4;
+; Node is needed only to build the UI, by build.ps1).
 
 #define AppName "Image to 3D"
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 #define Venv "C:\i23d\venv"
 
@@ -34,6 +35,9 @@ Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "download_models.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "requirements.lock.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "i23d.ico"; DestDir: "{app}"; Flags: ignoreversion
+; meshoptimizer has no Windows wheel on PyPI: build.ps1 builds one, setup.ps1 installs it (no compiler needed)
+Source: "wheels\*.whl"; DestDir: "{app}\wheels"; Flags: ignoreversion
+Source: "licenses\*"; DestDir: "{app}\wheels"; Flags: ignoreversion
 Source: "..\scripts\doctor.py"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
@@ -48,6 +52,11 @@ Name: "desktopicon"; Description: "Desktop icon"; GroupDescription: "Icons:"
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\setup.ps1"""; WorkingDir: "{app}"; Description: "Check this PC and set up the models and tools (asks before every download)"; Flags: postinstall skipifsilent
 Filename: "{#Venv}\Scripts\pythonw.exe"; Parameters: """{app}\launch.pyw"""; WorkingDir: "{app}"; Description: "Start {#AppName}"; Flags: postinstall nowait skipifsilent unchecked
+
+[InstallDelete]
+; An update replaces the code: files a newer version dropped (e.g. 0.1.0's Blender scripts) must not linger.
+Type: filesandordirs; Name: "{app}\engine"
+Type: filesandordirs; Name: "{app}\ui"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\engine"

@@ -6,8 +6,9 @@ maps and PBR textures, exported as `.glb`, `.fbx` and `.obj`.
 
 Everything runs locally on the user's GPU. There are no paid or online services.
 
-Status: engine skeleton (milestone M3). See [docs/PLAN.md](docs/PLAN.md) for the plan and
-[docs/engine.md](docs/engine.md) for the engine and CLI.
+Status: 0.2.0 (PLAN2 R0–R5 done; see [docs/release-notes.md](docs/release-notes.md)). The plan is
+[docs/PLAN2.md](docs/PLAN2.md); the engine and CLI are in [docs/engine.md](docs/engine.md), the installer in
+[docs/release.md](docs/release.md).
 
 ## Check a machine
 

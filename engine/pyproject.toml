@@ -1,6 +1,6 @@
 [project]
 name = "i23d"
-version = "0.1.0"
+version = "0.2.0"
 description = "Images of an object to a production-ready 3D asset: the pipeline engine"
 requires-python = ">=3.12"
 # Exact versions match C:\i23d\venv (scripts/bakeoff/requirements.lock.txt). Torch is not listed: it is
@@ -12,7 +12,7 @@ dependencies = [
     "scipy>=1.11",
     "trimesh>=4.0",
     "embreex>=4.3",  # ray casting for the bake (Embree, Apache-2)
-    "meshoptimizer>=0.2.30a0",  # cuts the generated mesh for the remesher (MIT); no Windows wheel, so it builds from source (MSVC)
+    "meshoptimizer>=0.2.30a0",  # cuts the generated mesh for the remesher (MIT); no Windows wheel on PyPI: the installer ships one (installer/build.ps1)
     "libigl>=2.6.3",  # UV flattening, LSCM + SLIM (MPL-2)
     "xatlas>=0.0.11",  # fallback UV charts (MIT)
 ]
