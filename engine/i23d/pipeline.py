@@ -1,4 +1,7 @@
-"""Runs a job's stages in order, reusing cached results, and reports what happens as events.
+"""Runs a job's stages, reusing cached results, and reports what happens as events.
+
+A stage starts once every stage it needs is done, so stages that don't need each other run at the same time
+(Pipeline.overlap); their events interleave, each carries its stage id.
 
 Events are plain JSON dicts, so they can cross from the worker process and later go to the UI:
   {"type": "job_start", "stages": [...]}
@@ -26,8 +29,10 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import threading
 import time
 import traceback
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Callable
 
@@ -56,8 +61,12 @@ def resolve_params(stage: Stage, job: Job):
 
 
 class Pipeline:
-    def __init__(self, stages: list[Stage] | None = None):
+    def __init__(self, stages: list[Stage] | None = None, overlap: bool | None = None):
         self.stages = stages if stages is not None else default_stages()
+        # Overlap (R5): a stage starts as soon as the stages it needs are done, so independent ones run side by
+        # side (collision on the CPU while the UVs, bake and texture are made). I23D_OVERLAP=0 runs them one by
+        # one in list order, as before.
+        self.overlap = os.environ.get("I23D_OVERLAP", "1") != "0" if overlap is None else overlap
         ids = [s.id for s in self.stages]
         if len(set(ids)) != len(ids):
             raise ValueError(f"duplicate stage ids: {ids}")
@@ -92,97 +101,144 @@ class Pipeline:
 
         quality: list[dict] = []
 
+        lock = threading.Lock()
+        stop = threading.Event()  # a stage failed for good: the others stop at their next check
+
         def flag(f: dict) -> None:
-            quality.append(f)
+            with lock:
+                quality.append(f)
             emit({"type": "quality", **f})
 
-        for i, stage in enumerate(todo):
-            emit({"type": "stage_start", "stage": stage.id, "index": i, "total": len(todo)})
-            t0 = time.perf_counter()
-            try:
-                params = resolve_params(stage, job)
-            except StageError as e:
-                return _fail(emit, stage.id, e.message, e.fix, None)
-            ladder = [("", params)] + ([] if job.strict else _rungs(stage, job, params))
-            failures: list[tuple[str, str, str, str | None]] = []  # (rung, error, fix, trace)
-            for k, (rung, params) in enumerate(ladder):
-                tmp = None
-                try:
-                    _injected(stage.id, k)
-                    key = stage_key(stage.id, stage.version, params.model_dump(mode="json"),
-                                    stage.job_inputs(job), {n: done[n].key for n in stage.needs})
-                    result = cache.load(stage.id, key) if job.use_cache else None
-                    cached = result is not None
-                    if cached:
-                        d = cache.dir_for(stage.id, key)
-                    else:
-                        tmp = cache.new_temp_dir(stage.id)
-                        ctx = Context(job, tmp, {n: done[n] for n in stage.needs},
-                                      progress=lambda f, m, sid=stage.id: emit(
-                                          {"type": "progress", "stage": sid, "fraction": f, "message": m}),
-                                      cancelled=cancelled,
-                                      preview=lambda path, m, sid=stage.id: emit(
-                                          {"type": "preview", "stage": sid, "file": str(path), "message": m}))
-                        ctx.check_cancelled()
-                        result = stage.run(ctx, params)
-                        d = cache.commit(stage.id, key, tmp, result)
-                        tmp = None
+        def halt() -> bool:
+            return stop.is_set() or (cancelled is not None and cancelled())
+
+        index = {s.id: i for i, s in enumerate(todo)}
+        pending, running, failed = list(todo), {}, None
+        serial = not self.overlap
+        with ThreadPoolExecutor(max_workers=max(1, len(todo))) as pool:
+            while True:
+                if failed is None:
+                    for stage in list(pending):
+                        if serial and running:
+                            break
+                        if all(n in done for n in stage.needs):
+                            pending.remove(stage)
+                            inputs = {n: done[n] for n in stage.needs}
+                            running[pool.submit(self._stage, stage, index[stage.id], len(todo), job, cache,
+                                                inputs, emit, halt, flag)] = stage
+                        elif serial:
+                            break
+                if not running:
                     break
-                except Cancelled:
-                    return _fail(emit, stage.id, "cancelled", "", tmp)
-                except Exception as e:  # noqa: BLE001  every failure gets the next rung
-                    if tmp is not None:
-                        shutil.rmtree(tmp, ignore_errors=True)
-                    if isinstance(e, StageError):
-                        failures.append((rung, e.message, e.fix, None))
-                    else:  # a bug, not a user error: keep the trace
-                        failures.append((rung, f"{type(e).__name__}: {e}", "this is a bug; the trace is in the report",
-                                         traceback.format_exc()[-4000:]))
-                    if k + 1 < len(ladder):
-                        emit({"type": "fallback", "stage": stage.id, "failed": rung or "normal",
-                              "error": failures[-1][1], "next": ladder[k + 1][0]})
-            else:
-                _, err, fix, trace = failures[-1]
-                if len(failures) > 1:
-                    err = "; ".join(f"{r or 'normal'}: {m}" for r, m, _, _ in failures)
-                return _fail(emit, stage.id, err, fix, None, trace=trace)
-
-            done[stage.id] = Output(stage.id, d, result, key)
-            seconds = round(time.perf_counter() - t0, 2)
-            warnings = [w.__dict__ for w in result.warnings]
-            report[stage.id] = {"version": stage.version, "key": key[:24], "cached": cached, "seconds": seconds,
-                                "metrics": result.metrics, "warnings": warnings, "dir": str(d),
-                                "rung": rung or None, "failed_rungs": [
-                                    {"rung": r or "normal", "error": m, "fix": f, **({"trace": t} if t else {})}
-                                    for r, m, f, t in failures]}
-            emit({"type": "stage_done", "stage": stage.id, "cached": cached, "seconds": seconds,
-                  "metrics": result.metrics, "warnings": warnings, "dir": str(d), "rung": rung or None})
-            inner = [w for w in result.warnings if w.code.startswith("fallback_")]
-            name = stage.title or stage.id
-            if failures:  # one flag for the stage: why the normal method failed, and what the rung gave up
-                flag({"stage": stage.id, "kind": "fallback", "rung": rung,
-                      "message": f"{name}: used {rung} because {failures[0][1]}"
-                                 + "".join(f". {w.message}" for w in inner),
-                      "fix": "; ".join(dict.fromkeys(f for f in [failures[0][2]] + [w.fix for w in inner] if f)),
-                      "retry": None})
-            else:  # the stage fell back inside itself
-                for w in inner:
-                    flag({"stage": stage.id, "kind": "fallback", "rung": w.code, "message": f"{name}: {w.message}",
-                          "fix": w.fix, "retry": None})
-            failed = stage.check_gates(result.metrics, skip_missing=bool(failures or inner))
-            if failed:
-                if job.strict:
-                    return _fail(emit, stage.id, "gate failed: " + "; ".join(failed),
-                                 "the stage result is cached; see its warnings", None)
-                # the rung after the one that ran; none when the stage already fell back inside itself (retopo's
-                # auto method already tried its quad-dominant rung, so offering it again would change nothing)
-                nxt = ladder[k + 1] if k + 1 < len(ladder) and not inner else None
-                flag({"stage": stage.id, "kind": "gate", "rung": rung or None,
-                      "message": f"{stage.title or stage.id}: " + "; ".join(failed),
-                      "fix": "; ".join(list(dict.fromkeys(w.fix for w in result.warnings if w.fix))[:2]),
-                      "retry": {"name": nxt[0], "params": _diff(nxt[1], resolve_params(stage, job))} if nxt else None})
-
+                fin, _ = wait(running, return_when=FIRST_COMPLETED)
+                for f in fin:
+                    stage = running.pop(f)
+                    out = f.result()
+                    if isinstance(out, dict):  # the stage failed on every rung, or was cancelled
+                        if failed is None:
+                            failed = out
+                        stop.set()
+                    else:
+                        done[stage.id], report[stage.id] = out
+        if failed is not None:
+            return _fail(emit, failed["stage"], failed["error"], failed["fix"], None, trace=failed.get("trace"))
+        if pending:  # cannot happen: __init__ checks every need runs earlier
+            return _fail(emit, pending[0].id, "stage inputs never became ready", "this is a bug", None)
+        report = {s.id: report[s.id] for s in todo}
         return self._finish(job, done, report, emit, quality)
+
+
+    def _stage(self, stage: Stage, i: int, total: int, job: Job, cache: Cache, inputs: dict[str, Output],
+               emit: Emit, cancelled: Callable[[], bool], flag: Callable[[dict], None]):
+        """Run one stage down its ladder. Returns (Output, report entry), or a dict saying why it failed (the
+        caller emits job_failed once every running stage has stopped)."""
+        emit({"type": "stage_start", "stage": stage.id, "index": i, "total": total})
+        t0 = time.perf_counter()
+        try:
+            params = resolve_params(stage, job)
+        except StageError as e:
+            return {"stage": stage.id, "error": e.message, "fix": e.fix}
+        ladder = [("", params)] + ([] if job.strict else _rungs(stage, job, params))
+        failures: list[tuple[str, str, str, str | None]] = []  # (rung, error, fix, trace)
+        for k, (rung, params) in enumerate(ladder):
+            tmp = None
+            try:
+                _injected(stage.id, k)
+                key = stage_key(stage.id, stage.version, params.model_dump(mode="json"),
+                                stage.job_inputs(job), {n: inputs[n].key for n in stage.needs})
+                result = cache.load(stage.id, key) if job.use_cache else None
+                cached = result is not None
+                if cached:
+                    d = cache.dir_for(stage.id, key)
+                else:
+                    tmp = cache.new_temp_dir(stage.id)
+                    ctx = Context(job, tmp, inputs,
+                                  progress=lambda f, m, sid=stage.id: emit(
+                                      {"type": "progress", "stage": sid, "fraction": f, "message": m}),
+                                  cancelled=cancelled,
+                                  preview=lambda path, m, sid=stage.id: emit(
+                                      {"type": "preview", "stage": sid, "file": str(path), "message": m}))
+                    ctx.check_cancelled()
+                    result = stage.run(ctx, params)
+                    d = cache.commit(stage.id, key, tmp, result)
+                    tmp = None
+                break
+            except Cancelled:
+                if tmp is not None:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                return {"stage": stage.id, "error": "cancelled", "fix": ""}
+            except Exception as e:  # noqa: BLE001  every failure gets the next rung
+                if tmp is not None:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                if isinstance(e, StageError):
+                    failures.append((rung, e.message, e.fix, None))
+                else:  # a bug, not a user error: keep the trace
+                    failures.append((rung, f"{type(e).__name__}: {e}", "this is a bug; the trace is in the report",
+                                     traceback.format_exc()[-4000:]))
+                if k + 1 < len(ladder):
+                    emit({"type": "fallback", "stage": stage.id, "failed": rung or "normal",
+                          "error": failures[-1][1], "next": ladder[k + 1][0]})
+        else:
+            _, err, fix, trace = failures[-1]
+            if len(failures) > 1:
+                err = "; ".join(f"{r or 'normal'}: {m}" for r, m, _, _ in failures)
+            return {"stage": stage.id, "error": err, "fix": fix, "trace": trace}
+
+        seconds = round(time.perf_counter() - t0, 2)
+        warnings = [w.__dict__ for w in result.warnings]
+        entry = {"version": stage.version, "key": key[:24], "cached": cached, "seconds": seconds,
+                 "metrics": result.metrics, "warnings": warnings, "dir": str(d),
+                 "rung": rung or None, "failed_rungs": [
+                     {"rung": r or "normal", "error": m, "fix": f, **({"trace": t} if t else {})}
+                     for r, m, f, t in failures]}
+        emit({"type": "stage_done", "stage": stage.id, "cached": cached, "seconds": seconds,
+              "metrics": result.metrics, "warnings": warnings, "dir": str(d), "rung": rung or None})
+        inner = [w for w in result.warnings if w.code.startswith("fallback_")]
+        name = stage.title or stage.id
+        if failures:  # one flag for the stage: why the normal method failed, and what the rung gave up
+            flag({"stage": stage.id, "kind": "fallback", "rung": rung,
+                  "message": f"{name}: used {rung} because {failures[0][1]}"
+                             + "".join(f". {w.message}" for w in inner),
+                  "fix": "; ".join(dict.fromkeys(f for f in [failures[0][2]] + [w.fix for w in inner] if f)),
+                  "retry": None})
+        else:  # the stage fell back inside itself
+            for w in inner:
+                flag({"stage": stage.id, "kind": "fallback", "rung": w.code, "message": f"{name}: {w.message}",
+                      "fix": w.fix, "retry": None})
+        failed = stage.check_gates(result.metrics, skip_missing=bool(failures or inner))
+        if failed:
+            if job.strict:
+                return {"stage": stage.id, "error": "gate failed: " + "; ".join(failed),
+                        "fix": "the stage result is cached; see its warnings"}
+            # the rung after the one that ran; none when the stage already fell back inside itself (retopo's
+            # auto method already tried its quad-dominant rung, so offering it again would change nothing)
+            nxt = ladder[k + 1] if k + 1 < len(ladder) and not inner else None
+            flag({"stage": stage.id, "kind": "gate", "rung": rung or None,
+                  "message": f"{stage.title or stage.id}: " + "; ".join(failed),
+                  "fix": "; ".join(list(dict.fromkeys(w.fix for w in result.warnings if w.fix))[:2]),
+                  "retry": {"name": nxt[0], "params": _diff(nxt[1], resolve_params(stage, job))} if nxt else None})
+
+        return Output(stage.id, d, result, key), entry
 
     def _finish(self, job: Job, done: dict[str, Output], report: dict, emit: Emit, quality: list[dict]) -> dict:
         out = job.out_dir()

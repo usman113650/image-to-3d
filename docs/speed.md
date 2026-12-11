@@ -31,3 +31,8 @@ read (~80 k pages/s for a few seconds) [unverified cause: the memory-mapped weig
 19.7 s mean, bake 17.6 → 9.4 s, lods 5.8 → 3.8 s, export 10.2 → 3.8 s (pre-R4 = each R4 PR's run with
 Blender); the four stages together about 89 → 37 s per asset. Whole run 207 s mean (132–292 s).
 Collision (30 s) and generate (86 s) are now the slowest stages.
+
+**R5** (PC, 2026-12-11, 6-object subset: school chair, armchair, drill, bust + AI rocking chair, apple;
+`scripts/r5/bench.sh`, tables in `out/r5/`). Baseline 264 s mean (generate 89, UV 78, collision 38, retopo 30,
+materials 26). Stages overlap: each starts once its inputs are done; collision runs from the quads beside
+UV/bake/texture/LODs: after-retopo time 140 → 119 s.
