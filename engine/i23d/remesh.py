@@ -53,6 +53,23 @@ class Cleaned:
     notes: list[str] = field(default_factory=list)
 
 
+def _decimate(V, T, target: int):
+    """Simplify to about `target` triangles with meshoptimizer (MIT): quadric edge collapses onto existing
+    vertices, open borders locked. Returns (V float64, T int32) with unused vertices dropped."""
+    from .simplify import _c
+
+    pos = np.ascontiguousarray(V, np.float32)
+    idx = np.ascontiguousarray(np.asarray(T, np.uint32).ravel())
+    out = np.zeros(idx.size, np.uint32)
+    err = np.zeros(1, np.float32)
+    lock_border = 1  # meshopt_SimplifyLockBorder
+    n = _c("meshopt_simplify")(out.ctypes.data, idx.ctypes.data, idx.size, pos.ctypes.data, len(pos), 12,
+                               int(target) * 3, 1.0, lock_border, err.ctypes.data)
+    Tn = out[:n].reshape(-1, 3)
+    used, Tc = np.unique(Tn, return_inverse=True)
+    return np.asarray(V, np.float64)[used], Tc.reshape(-1, 3).astype(np.int32)
+
+
 def clean(mesh: trimesh.Trimesh) -> Cleaned:
     """Drop what any generated mesh can carry and no remesher should have to handle: duplicate and zero-area
     faces, tiny floating pieces, non-manifold edges and vertices. Then decimate to at most 200k triangles and
@@ -76,9 +93,12 @@ def clean(mesh: trimesh.Trimesh) -> Cleaned:
         cur = ms.current_mesh()
         ref = trimesh.Trimesh(cur.vertex_matrix(), cur.face_matrix(), process=False)
         if cur.face_number() > MAX_INPUT_TRIS:
-            ms.meshing_decimation_quadric_edge_collapse(targetfacenum=MAX_INPUT_TRIS, qualitythr=0.5,
-                                                        preserveboundary=True, preservenormal=True,
-                                                        preservetopology=True, optimalplacement=True)
+            # meshoptimizer, not MeshLab's quadric collapse: the same kind of error metric, borders locked, but
+            # 5-6x faster on the shape model's 0.5-1.2 M triangles (MeshLab took 8-21 s, more than the remesh).
+            # The reference (shape scoring, the bake's high-poly) stays the full mesh.
+            V, T = _decimate(cur.vertex_matrix(), cur.face_matrix(), MAX_INPUT_TRIS)
+            ms = ml.MeshSet()
+            ms.add_mesh(ml.Mesh(vertex_matrix=V, face_matrix=T))
             ms.meshing_repair_non_manifold_edges()
             ms.meshing_repair_non_manifold_vertices()
             ms.meshing_remove_unreferenced_vertices()

@@ -38,4 +38,5 @@ materials 26). Stages overlap: each starts once its inputs are done; collision r
 UV/bake/texture/LODs: after-retopo time 140 → 119 s. UV packer: exact touch count summed directly when
 small, the four turns' overlap FFTs in parallel threads (one 2-D FFT uses one core): UV 75 → 39 s mean
 (rocking chair 337 → 154 s), same layouts; after-retopo 119 → 84 s. Generate: 4 steps and GPU-side weight
-casts, model time 73 → 55 s, shape within seed noise.
+casts, model time 73 → 55 s, shape within seed noise. Retopo: meshoptimizer cuts the remesher's
+input (was MeshLab, 8–21 s): 28 → 19 s.
