@@ -19,12 +19,11 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-REG = REPO / "datasets" / "regression"
 GENERATOR = "auto"
 sys.path.insert(0, str(REPO / "engine"))
 sys.path.insert(0, str(REPO / "scripts" / "regression"))
 
-from engine_table import ASSETS, ORGANIC  # noqa: E402
+from engine_table import ASSETS, ORGANIC, REG  # noqa: E402  (honours I23D_SET)
 from i23d import cache as C  # noqa: E402
 from i23d import resources  # noqa: E402
 from i23d.job import Job  # noqa: E402

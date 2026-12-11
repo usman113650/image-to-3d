@@ -28,7 +28,8 @@ object; stretch 1.006–1.036; density spread 1.01–1.05; fill 0.55–0.73, mea
 Blender's packer, which filled it to 0.59, is gone). 7–39 s per object (was 22–134 s with Blender), mostly
 packing; the unwrap itself 0.6–3.7 s. Bake error unchanged. AI-like sets (2 × 35): no flips or overlaps; gate
 misses 6 → 4, all fill (AI_multi apple 0.51 and rocking chair 0.53 are new; few large round charts, or hundreds
-of small ones, pack worst). Objects with hundreds of charts spend minutes packing (rocking chair 216 s).
+of small ones, pack worst). Objects with hundreds of charts spend minutes packing (rocking chair 216 s;
+R5: 154 s, the four turns are tested in parallel, layouts unchanged).
 
 **Sheets.** `docs/stages/uv/<asset>.jpg`: UV layout, high-poly vs quads + normal map, normal and AO maps (made in the cloud with a CPU bake; the PC's GPU numbers match within 0.1 %). `overview.jpg` has all ten. Rebuild: `engine_table.py --uv-sheet <dir>`.
 
