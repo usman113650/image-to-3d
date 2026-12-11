@@ -11,7 +11,6 @@ import khronos_node
 from i23d import glbcheck, gltfcheck
 from i23d.job import Job
 from i23d.pipeline import Pipeline
-from i23d.stages.collision import simplify_hull
 from i23d.stages.export import ExportParams, Piece, compare, glb_node
 
 
@@ -53,7 +52,7 @@ def test_glb_passes_our_checks_and_the_khronos_validator(tmp_path):
 
 
 def test_zero_tangents_and_normals_are_written_unit_length(tmp_path):
-    """MikkTSpace gives a zero tangent where a decimated LOD's UVs collapse (B3 boombox LOD1, bar_stool LOD3:
+    """MikkTSpace gives a zero tangent where a decimated mesh's UVs collapse (B3 boombox LOD1, bar_stool LOD3:
     ACCESSOR_VECTOR3_NON_UNIT)."""
     pc = cube_piece()
     pc.normals = np.asarray(pc.normals, np.float64).copy()
@@ -133,19 +132,7 @@ def test_a_vertex_left_on_no_polygon_doesnt_count_as_size_change(tmp_path):
     assert row["ok"] and row["offset_pct"] == 0, row["problems"]
 
 
-def test_simplified_hull_still_contains_every_point():
-    rng = np.random.default_rng(0)
-    p = rng.normal(size=(3000, 3)) * [0.3, 0.1, 0.05]
-    h = simplify_hull(p, 32)
-    from scipy.spatial import ConvexHull
-
-    eq = ConvexHull(h.vertices).equations
-    assert len(h.vertices) <= 32
-    assert (p @ eq[:, :3].T + eq[:, 3]).max() <= 1e-9
-    assert h.volume < 2.0 * ConvexHull(p).volume  # contains the points without being much bigger
-
-
-def test_all_formats_with_lods_and_collision_reimport(views, home, monkeypatch):
+def test_all_formats_reimport(views, home, monkeypatch):
     real_run, real_popen = subprocess.run, subprocess.Popen
 
     def guard(argv):  # R4: nothing in the app runs Blender or Node.js
@@ -160,17 +147,15 @@ def test_all_formats_with_lods_and_collision_reimport(views, home, monkeypatch):
                               formats=["glb", "fbx", "obj"]), emit=ev.append)
     assert last["type"] == "job_done", last
     st = {e["stage"]: e["metrics"] for e in ev if e["type"] == "stage_done"}
-    lo, co, ex = st["lods"], st["collision"], st["export"]
-    assert lo["lod0_tris"] > lo["lod1_tris"] > lo["lod2_tris"] > lo["lod3_tris"] and lo["err_ratio"] <= 1
-    assert co["covered_pct"] >= 98 and co["max_hull_verts"] <= 64
+    assert "lods" not in st and "collision" not in st
+    ex = st["export"]
     assert ex["validator_errors"] == 0 and ex["validator_warnings"] == 0 and ex["reimport_ok"] == 1
     assert ex["validator_khronos"] == int(gltfcheck.find_validator() is not None)
     assert ex["tangent_dot_p1_min"] >= 0.98 and ex["normal_dot_p1_min"] >= 0.98
     out = home / "runs" / "00_front"
-    for f in ("asset", "asset_LOD1", "asset_LOD3", "asset_collision"):
-        for fmt in ("glb", "fbx", "obj"):
-            assert (out / f"{f}.{fmt}").exists()
-    assert "o UCX_asset_00" in (out / "asset_collision.obj").read_text()
+    for fmt in ("glb", "fbx", "obj"):
+        assert (out / f"asset.{fmt}").exists()
+    assert not list(out.glob("*_LOD*")) and not list(out.glob("*collision*"))
     assert (out / "asset_orm.png").exists() and (out / "asset_normal.png").exists()
 
 

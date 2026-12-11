@@ -5,11 +5,11 @@ FastAPI) and opens the browser. The UI (`ui/`, React + three.js) is a guided flo
 
 1. **Images**: drop 1 to 4 photos; each goes to a view slot (front, right, back, left) by its file name or in order.
 2. **Size & target**: real size in words, target (mobile / PC / hero), surface (hard / organic), material preset.
-   Advanced: shape model, seed, quad count, texel density, de-lighting, LODs, collision.
+   Advanced: shape model, seed, quad count, texel density, de-lighting.
 3. **Generate**: every stage live, with progress, time and a one-line result; cancel (a second click ends the worker).
-4. **Review**: 3D view in Textured / Clay (with the baked normal map) / Wireframe (the real quads) / UV checker, LOD0–3,
-   collision overlay, a grid in 10 cm cells, the numbers that matter, the engine's warnings with fixes, every map.
-5. **Export**: pick GLB / FBX / OBJ, LODs, collision; save to a folder and open it.
+4. **Review**: 3D view in Textured / Clay (with the baked normal map) / Wireframe (the real quads) / UV checker,
+   a grid in 10 cm cells, the numbers that matter, the engine's warnings with fixes, every map.
+5. **Export**: pick GLB / FBX / OBJ; save to a folder and open it.
 
 **Why this way.** The engine already runs every job in a worker process with JSON events (M3), so the server only
 keeps projects on disk and streams those events (server-sent events). One run at a time, like the GPU. The viewer
@@ -29,4 +29,4 @@ i23d app                                                      # or: npm run dev 
 **Current number.** On the PC (2026-12-04) the whole flow ran in the browser with no console errors:
 armchair, 4 photos, 738 s wall time; bust, 1 photo, 375 s. Model loading is about 60 % of the generate
 stage, and collision is the next slowest (143 s on the armchair), both M9 targets; M9 brought the mean to 264 s per asset ([speed](speed.md)). Screens: `docs/app/armchair/`,
-`docs/app/bust/` (made by `ui/scripts/screens.cjs`).
+`docs/app/bust/` (made by `ui/scripts/screens.cjs`). LODs and collision were removed in R5 (user, 2026-12-11).

@@ -94,7 +94,7 @@ if (-not $torchOk) {
 
 # 4. The app's packages (exact versions from the tested env)
 if (Test-Path $Py) {
-    $pk = Probe "import fastapi, uvicorn, diffusers, transformers, trimesh, coacd, rembg, pymeshlab, embreex, meshoptimizer, igl, xatlas; print('ok')"
+    $pk = Probe "import fastapi, uvicorn, diffusers, transformers, trimesh, rembg, pymeshlab, embreex, meshoptimizer, igl, xatlas; print('ok')"
     Say ($pk -eq "ok") "App packages" ""
     if ($pk -ne "ok") {
         $missing += "packages"
@@ -152,7 +152,7 @@ if (-not ($mvOk -and $vaeOk -and $miniOk)) {
     }
 }
 
-# Blender and Node.js aren't needed: since R4 the app does UVs, baking, LODs, .fbx and the file checks itself.
+# Blender and Node.js aren't needed: since R4 the app does UVs, baking, .fbx and the file checks itself.
 
 # 7. AutoRemesher (quad retopology, MIT)
 $ar = Get-ChildItem "$Tools\autoremesher" -Recurse -Filter "autoremesher*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1

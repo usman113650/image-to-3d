@@ -16,7 +16,7 @@ def run(job):
     return last, events
 
 
-ORDER = ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
+ORDER = ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "export"]
 
 
 def done_stages(events, cached=None):
@@ -30,7 +30,7 @@ def test_end_to_end_multiview(views, home):
               formats=["glb", "obj"])
     last, events = run(job)
     assert last["type"] == "job_done", last
-    assert done_stages(events) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
+    assert done_stages(events) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "export"]
     m = trimesh.load(home / "runs" / "00_front" / "asset.glb", force="mesh")
     lo, hi = m.bounds
     assert hi[1] - lo[1] == pytest.approx(0.9, rel=1e-4)  # height set from the words
@@ -48,11 +48,11 @@ def test_cache_reuses_and_reruns_only_downstream(views, home):
     _, ev = run(job)
     assert done_stages(ev, cached=False) == []
     _, ev = run(job.model_copy(update={"size": "1.2 m tall"}))
-    assert done_stages(ev, cached=False) == ["scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
+    assert done_stages(ev, cached=False) == ["scale", "retopo", "uv", "bake", "materials", "export"]
     _, ev = run(job.model_copy(update={"params": {"generate": {"model": "placeholder", "resolution": 3}}}))
-    assert done_stages(ev, cached=False) == ["generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
+    assert done_stages(ev, cached=False) == ["generate", "scale", "retopo", "uv", "bake", "materials", "export"]
     _, ev = run(job.model_copy(update={"use_cache": False}))
-    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
+    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "export"]
 
 
 def test_changed_image_reruns_everything(views, home):
@@ -60,7 +60,7 @@ def test_changed_image_reruns_everything(views, home):
     run(job)
     blob(views[0], box=(100, 100, 500, 700))
     _, ev = run(job)
-    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
+    assert done_stages(ev, cached=False) == ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "export"]
 
 
 def test_single_image_auto_picks_mini_and_order_names(tmp_path, home):

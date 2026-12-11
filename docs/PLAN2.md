@@ -43,8 +43,8 @@ fallback taken, so a lower-quality asset is never silent.
 | uv | own charts + packer | xatlas (MIT) | one chart per face group, box-projected |
 | bake | normal + AO | AO only | flat normal map |
 | texture | chosen in R2 (§4) | the next method down the texture ladder | average colour of the hero image's cut-out |
-| lods | simplify with UV seams kept | coarser steps only | LOD0 only, warn |
-| collision | CoACD, **time-capped** | fewer pieces | one convex hull |
+| ~~lods~~ | removed from the app in R5 (user, 2026-12-11) | | |
+| ~~collision~~ | removed from the app in R5 (user, 2026-12-11) | | |
 | export | .glb + .fbx + .obj, validated | the formats that wrote | .glb only |
 
 Buttons the UI offers on a warning: **Continue anyway**, **Retry with …** (the next rung, named in plain
@@ -131,7 +131,7 @@ then the texture when it lands, so it feels fast even while the texture runs.
 | R2 | **Texture bake-off (req 3).** T1, T2, T3 (+T3+) on the R0 set and the regression set | Side-by-side sheets (hero image, each method from 4 turns, UV texture), colour error to the hero image, ghosting score, seconds, peak VRAM; you pick the default ladder | 2 threads |
 | R3 | **Texture integration.** The chosen ladder in the `materials` stage, per-region roughness/metal, de-light if chosen | AI set: no doubled edges on your review, colour error to the hero ≤ 0.05; regression set albedo error no worse than 0.067 mean | 1–2 threads |
 | R4 | **Blender-free (req 2).** §5 replacements, one PR each: bake, LODs + tangents, UV, FBX + re-import, validator | Every format re-imports cleanly (checked with Blender in tests); regression numbers within noise of today (UV fill ≥ 0.55, bake err ≤ 3 %, 0 glTF errors); full run with Blender and Node renamed away | 2–3 threads |
-| R5 | **Speed (req 4).** §5 speed list, measured stage by stage | Target from §5 met on the regression set; no stage slower; PC stays usable (M9 checks) | 1 thread |
+| R5 | **Speed (req 4).** §5 speed list, measured stage by stage; LODs and collision removed (user, 2026-12-11) | Target from §5 met on the regression set; no stage slower; PC stays usable (M9 checks) | 1 thread |
 | R6 | **Bulk test + release.** 25 bulk objects + R0 AI-like set, with 2–4 views and with one image; installer without Blender/Node | Success 100 % on every input; accuracy ≥ 80 % with 2–4 views (one image: reported, no limit); installer test on the PC | 1–2 threads |
 
 Order rationale: R0 first so every later change is measured on AI images; R1 early because it changes how
