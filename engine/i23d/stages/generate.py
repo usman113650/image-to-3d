@@ -29,7 +29,7 @@ class GenerateParams(Params):
 class Generate(Stage):
     id = "generate"
     title = "Generate the shape"
-    version = 1
+    version = 2  # 2: the multi-view model takes 4 steps (R5)
     Params = GenerateParams
     needs = ("prepare",)
     gates = {"faces": (">", 0)}

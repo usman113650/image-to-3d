@@ -1,5 +1,6 @@
 """Hunyuan3D-2mv and Hunyuan3D-2mini (Tencent), shape only. Ported from scripts/bakeoff/run.py, where the
-M2 bake-off picked them (docs/stages/generate.md). Same settings: turbo DiT, 5 steps, octree 380, FlashVDM.
+M2 bake-off picked them (docs/stages/generate.md). Same settings: turbo DiT, 5 steps, octree 380, FlashVDM
+(R5: the multi-view model takes 4 steps).
 
 Runs in fp32 (Pascal fp16 is very slow). Only the sub-network that is working sits on the GPU, in fp32; the
 others wait in system RAM in fp16, so it peaks at about 4.9 GB on the GTX 1070 and holds half the RAM it did.
@@ -151,12 +152,16 @@ class _Hunyuan(Generator):
         p.dtype = torch.float32  # inputs and latents are made in fp32, as before
         p.device = cuda  # tensors are made on the GPU; modules move there only while they work
 
+        # Weights wait on the CPU in fp16 and work on the GPU in fp32. Cast on the GPU side of each move: half
+        # the bytes cross the bus and the GPU casts far faster than the CPU (about 2.7x per move on the PC; the
+        # numbers are the same either way, fp16 -> fp32 is exact and fp32 -> fp16 rounds the same).
         def on_gpu(m):
-            m.to(cuda, torch.float32)
+            m.to(cuda)
+            m.to(torch.float32)
 
         def off_gpu(m):
-            m.to("cpu")
             _params_to(m, torch.float16)
+            m.to("cpu")
 
         def free():
             import gc
@@ -263,6 +268,9 @@ class HunyuanMV(_Hunyuan):
     title = "Hunyuan3D-2mv turbo"
     min_views, max_views = 2, 4
     repo, subfolder = "tencent/Hunyuan3D-2mv", "hunyuan3d-dit-v2-mv-turbo"
+    # R5: 4 denoising steps instead of 5 save ~9 s; on the 6-object subset the shape error against the truth
+    # moved less than a second seed moves it (mean Chamfer 0.956 -> 0.935 %, seed 1: 0.957 %).
+    defaults = {**_Hunyuan.defaults, "num_inference_steps": 4}
 
     def _image_arg(self, views):
         return {self.view_keys[v.name]: v.image for v in views}
