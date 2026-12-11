@@ -29,7 +29,7 @@ class GenerateParams(Params):
 class Generate(Stage):
     id = "generate"
     title = "Generate the shape"
-    version = 1
+    version = 2  # 2: the multi-view model takes 4 steps (R5)
     Params = GenerateParams
     needs = ("prepare",)
     gates = {"faces": (">", 0)}
@@ -73,7 +73,7 @@ class Generate(Stage):
         metrics = {"model": key, **_mesh.stats(mesh), "load_s": round(load_s, 1), "generate_s": round(gen_s, 1)}
         if peak:
             metrics["peak_vram_gb"] = peak()
-        # Keep the model for the next run only if the later stages (Blender, CoACD) still have room; otherwise
+        # Keep the model for the next run only if the later stages still have room; otherwise
         # Windows pages to disk and the PC hangs. The app loads it again in the background when it's needed.
         free = R.free_ram_gb()
         settings = gen.settings(hints)

@@ -36,7 +36,8 @@ class RetopoParams(Params):
 class Retopo(Stage):
     id = "retopo"
     title = "Quad retopology"
-    version = 6  # 5: quad-dominant fallback (R1); 6: no fold-overs (unfold, our pairing, unpair_folded)
+    version = 7  # 5: quad-dominant fallback (R1); 6: no fold-overs (unfold, our pairing, unpair_folded);
+    # 7: the remesher's input is decimated with meshoptimizer (R5)
     rungs = (Rung("quad-dominant remesh", {"method": "quad-dominant"}),)
     Params = RetopoParams
     needs = ("scale",)

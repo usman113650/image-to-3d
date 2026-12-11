@@ -35,4 +35,9 @@ Collision (30 s) and generate (86 s) are now the slowest stages.
 **R5** (PC, 2026-12-11, 6-object subset: school chair, armchair, drill, bust + AI rocking chair, apple;
 `scripts/r5/bench.sh`, tables in `out/r5/`). Baseline 264 s mean (generate 89, UV 78, collision 38, retopo 30,
 materials 26). Stages overlap: each starts once its inputs are done; collision runs from the quads beside
-UV/bake/texture/LODs: after-retopo time 140 → 119 s.
+UV/bake/texture/LODs: after-retopo time 140 → 119 s. UV packer: exact touch count summed directly when
+small, the four turns' overlap FFTs in parallel threads (one 2-D FFT uses one core): UV 75 → 39 s mean
+(rocking chair 337 → 154 s), same layouts; after-retopo 119 → 84 s. Generate: 4 steps and GPU-side weight
+casts, model time 73 → 55 s, shape within seed noise. Retopo: meshoptimizer cuts the remesher's
+input (was MeshLab, 8–21 s): 28 → 19 s. LODs and collision removed from the app (user, 2026-12-11): collision was the
+slowest stage after retopo (38 s mean, apple 195 s).

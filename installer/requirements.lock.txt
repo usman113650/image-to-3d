@@ -6,7 +6,6 @@ attrs==26.1.0
 certifi==2026.11.20
 charset-normalizer==3.5.3
 click==8.5.1
-coacd==1.0.14
 colorama==0.4.6
 dataclasses-json==0.6.7
 deprecated==3.0.1

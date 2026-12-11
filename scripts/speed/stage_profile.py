@@ -1,6 +1,6 @@
 """Where a stage spends its time: re-run chosen stages of cached runs under cProfile.
 
-  python scripts/speed/stage_profile.py <cache dir> --stages uv,materials,collision [--assets school_chair]
+  python scripts/speed/stage_profile.py <cache dir> --stages uv,materials [--assets school_chair]
                                         [--method B_few_photos] [--top 25] [--out folder]
 
 Every other stage comes from the cache (run time_runs.py with that cache first). The chosen stages run again in
@@ -19,12 +19,11 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-REG = REPO / "datasets" / "regression"
 GENERATOR = "auto"
 sys.path.insert(0, str(REPO / "engine"))
 sys.path.insert(0, str(REPO / "scripts" / "regression"))
 
-from engine_table import ASSETS, ORGANIC  # noqa: E402
+from engine_table import ASSETS, ORGANIC, REG  # noqa: E402  (honours I23D_SET)
 from i23d import cache as C  # noqa: E402
 from i23d import resources  # noqa: E402
 from i23d.job import Job  # noqa: E402

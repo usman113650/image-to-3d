@@ -27,11 +27,7 @@ rungs but the last and checks that the job still exports.
 | uv | box projection, no Blender |
 | bake | CPU; flat maps, no Blender |
 | materials | one flat colour |
-| lods | no LODs |
-| collision | one convex hull |
 | export | .glb and .obj without Blender |
-
-CoACD runs in its own process with a 300 s cap (`collision.timeout_s`): in the fault runs it ran over 16 minutes on a shapeless mesh (the "no cut-out" rung); past the cap the job uses one convex hull and flags it.
 
 A measurement that comes out NaN or infinite (a degenerate mesh) is stored as "not measured" (`None`), and its
 gate counts as missed; before, it broke the app's JSON and the review page stayed blank.

@@ -43,6 +43,12 @@ next to the GT, and the best fit about up was at 0° for all 7 non-round assets 
 diagonal at 0°, 12 % at 90°). In the engine, hy-mv takes 62–67 s per asset once loaded (the load is 71–78 s,
 once per worker), and hy-mini takes 28–32 s (load 55 s). Both peak at 4.9 GB.
 
+**R5 speed** (PC, 2026-12-11, 6-object subset, `scripts/r5/gen_variants.py`): hy-mv takes 4 steps instead of 5
+(−9 s), and weights cross to and from the GPU in fp16 and are cast there (−7 s, the same mesh to the face).
+Model time 72.6 → 55.4 s mean. Shape against the truth, raw mesh: 5 steps 0.956 %, a second seed 0.957 %, 4 steps
+0.935 %, so the change is inside seed noise. Octree 256 instead of 380 saved only 4 s for half the faces (less
+detail for the normal bake), so it stays at 380. The app already loads the model while images are added.
+
 **Reproduce.** `run.py <model>` writes the meshes, then `report.py` writes the scores, renders and sheets.
 Outputs go to `D:\i23d_out\bakeoff\`.
 

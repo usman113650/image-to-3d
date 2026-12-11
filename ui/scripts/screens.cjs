@@ -77,13 +77,7 @@ function args() {
     await page.locator(".tool", { hasText: mode }).click();
     await shot(`review_${name}`);
   }
-  await page.locator(".seg button", { hasText: "LOD2" }).click();
-  await shot("review_wireframe_lod2");
-  await page.locator(".seg button", { hasText: "LOD0" }).click();
   await page.locator(".tool", { hasText: "Textured" }).click();
-  await page.locator(".seg button", { hasText: "Collision" }).click();
-  await shot("review_collision");
-  await page.locator(".seg button", { hasText: "Collision" }).click();
   await page.locator(".map").first().click();
   await shot("review_map_zoom");
   await page.locator(".lightbox").click();

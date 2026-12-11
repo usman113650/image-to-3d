@@ -16,7 +16,7 @@ interface Row {
 
 // Rough share of the total time each stage takes on the GTX 1070, for the overall bar only.
 const WEIGHT: Record<string, number> = {
-  ingest: 1, prepare: 3, generate: 30, scale: 1, retopo: 15, uv: 8, bake: 15, materials: 10, lods: 4, collision: 6, export: 10,
+  ingest: 1, prepare: 3, generate: 30, scale: 1, retopo: 15, uv: 8, bake: 15, materials: 10, export: 10,
 };
 
 function summary(stage: string, m: Record<string, unknown> = {}): string {
@@ -29,8 +29,6 @@ function summary(stage: string, m: Record<string, unknown> = {}): string {
     case "uv": return `${n(m.islands)} islands, ${n(m.res)} px, ${n(Number(m.coverage) * 100)}% fill`;
     case "bake": return `${n(m.res)} px maps, shading error ${n(m.shading_err, 2)}%`;
     case "materials": return `colour error ${n(Number(m.colour_err) * 100, 2)}%`;
-    case "lods": return `${n(m.lods)} LODs`;
-    case "collision": return `${n(m.hulls)} convex pieces`;
     case "export": return `${n(m.files)} files, ${n(m.validator_errors)} validator errors`;
     default: return "";
   }

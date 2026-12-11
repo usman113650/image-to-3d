@@ -103,11 +103,25 @@ class _Grid:
         self.shape = (sfft.next_fast_len(self.h + max_mask, True), sfft.next_fast_len(self.w + max_mask, True))
         self.F = sfft.rfft2(img, self.shape, workers=resources.threads())
 
-    def valid(self, m: np.ndarray) -> np.ndarray:
+    def valid(self, m: np.ndarray, workers: int | None = None) -> np.ndarray:
         mh, mw = m.shape
-        k = sfft.rfft2(m[::-1, ::-1], self.shape, workers=resources.threads())
-        full = sfft.irfft2(self.F * k, self.shape, workers=resources.threads())
+        w = workers or resources.threads()
+        k = sfft.rfft2(m[::-1, ::-1], self.shape, workers=w)
+        full = sfft.irfft2(self.F * k, self.shape, workers=w)
         return full[mh - 1:self.h, mw - 1:self.w]
+
+
+DIRECT_TOUCH = 1_000_000  # spots x ring pixels below which the touch count is read directly (exact either way)
+_POOL = None
+
+
+def _pool():
+    global _POOL
+    if _POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        _POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="uvpack")
+    return _POOL
 
 
 def _place(charts: list[_Chart], scale: float, grid: int, pad: int):
@@ -121,10 +135,13 @@ def _place(charts: list[_Chart], scale: float, grid: int, pad: int):
         if masks:
             big = max(max(m.shape) for _, m, _ in masks) + 2
             g_occ = _Grid(occ, big)
-            g_wall = _Grid(np.pad(occ, 1, constant_values=1), big)
-        for t, m, off in masks:
+            wall = np.pad(occ, 1, constant_values=1)
+            g_wall = None  # made only if a touch count is cheaper by FFT than by looking up the ring's pixels
+            # the turns' overlap tests side by side: one 2-D FFT doesn't use more than one core (R5: 3.8 ms
+            # with 1 or 8 workers), but four run at once in about half the time each
+            hits = list(_pool().map(lambda tm: g_occ.valid(tm[1], workers=1) > 0.5, masks))
+        for (t, m, off), hit in zip(masks, hits if masks else []):
             h, w = m.shape
-            hit = g_occ.valid(m) > 0.5
             ys, xs = np.nonzero(~hit)
             if not len(ys):
                 continue
@@ -136,7 +153,17 @@ def _place(charts: list[_Chart], scale: float, grid: int, pad: int):
             ring = np.pad(m, 1)
             ring = (np.maximum.reduce([np.roll(ring, 1, 0), np.roll(ring, -1, 0), np.roll(ring, 1, 1),
                                        np.roll(ring, -1, 1)]) - ring).clip(0)
-            touch = np.rint(g_wall.valid(ring)[ys, xs])  # a count of pixels: whole numbers, so ties stay ties
+            # how many ring pixels are taken, at each spot: a count of pixels, whole numbers, so ties stay ties.
+            # Few spots or a short ring (most small charts): read those pixels directly; else one FFT.
+            ry, rx = np.nonzero(ring)
+            if len(ys) * len(ry) <= DIRECT_TOUCH:
+                touch = np.zeros(len(ys))
+                for j in range(0, len(ry), 64):
+                    touch += wall[ys[:, None] + ry[None, j:j + 64], xs[:, None] + rx[None, j:j + 64]].sum(1)
+            else:
+                if g_wall is None:
+                    g_wall = _Grid(wall, big)
+                touch = np.rint(g_wall.valid(ring)[ys, xs])
             cost = grow.min() * 1e6 - touch * 1e3 + ys * 1e-3 + xs * 1e-6
             i = int(np.argmin(cost))
             if best is None or cost[i] < best[0]:

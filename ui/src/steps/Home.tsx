@@ -35,7 +35,7 @@ export default function Home({ onNew, onOpen }: { onNew: () => void; onOpen: (p:
           <h1>Turn photos of an object into a game-ready 3D asset</h1>
           <p className="muted">
             Clean quads sized to the real object, packed UVs, baked normal and AO maps and PBR textures, exported
-            as GLB, FBX or OBJ with LODs and collision. Everything runs on this PC.
+            as GLB, FBX or OBJ. Everything runs on this PC.
           </p>
           <div className="flow">
             {FLOW.map((f, i) => (

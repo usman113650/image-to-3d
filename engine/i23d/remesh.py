@@ -17,6 +17,7 @@ import numpy as np
 import trimesh
 
 from . import resources as R
+from . import simplify
 from .quality import read_obj, write_obj
 
 TOOLS = Path(os.environ.get("I23D_TOOLS", r"C:\i23d\tools"))
@@ -76,9 +77,12 @@ def clean(mesh: trimesh.Trimesh) -> Cleaned:
         cur = ms.current_mesh()
         ref = trimesh.Trimesh(cur.vertex_matrix(), cur.face_matrix(), process=False)
         if cur.face_number() > MAX_INPUT_TRIS:
-            ms.meshing_decimation_quadric_edge_collapse(targetfacenum=MAX_INPUT_TRIS, qualitythr=0.5,
-                                                        preserveboundary=True, preservenormal=True,
-                                                        preservetopology=True, optimalplacement=True)
+            # meshoptimizer, not MeshLab's quadric collapse: the same kind of error metric, borders locked, but
+            # 5-6x faster on the shape model's 0.5-1.2 M triangles (MeshLab took 8-21 s, more than the remesh).
+            # The reference (shape scoring, the bake's high-poly) stays the full mesh.
+            V, T, _ = simplify.decimate(cur.vertex_matrix(), cur.face_matrix(), MAX_INPUT_TRIS)
+            ms = ml.MeshSet()
+            ms.add_mesh(ml.Mesh(vertex_matrix=V, face_matrix=T))
             ms.meshing_repair_non_manifold_edges()
             ms.meshing_repair_non_manifold_vertices()
             ms.meshing_remove_unreferenced_vertices()

@@ -6,7 +6,7 @@ import { Mode, ViewerCore } from "../viewer3d";
 const MODES: { id: Mode; label: string; tip: string }[] = [
   { id: "textured", label: "Textured", tip: "PBR textures as a game engine shows them" },
   { id: "clay", label: "Clay", tip: "Grey with the baked normal map: shows the shape and the bake" },
-  { id: "quads", label: "Wireframe", tip: "The quad topology (LOD0) or triangles (LOD1+)" },
+  { id: "quads", label: "Wireframe", tip: "The quad topology" },
   { id: "uv", label: "UV checker", tip: "Even, square checks mean even texel density and little stretch" },
 ];
 
@@ -16,7 +16,7 @@ const MAP_NAMES: Record<string, string> = {
 
 const STAGE_NAMES: Record<string, string> = {
   ingest: "Images", prepare: "Cut-out", generate: "Shape", scale: "Size", retopo: "Quads", uv: "UVs", bake: "Bake",
-  materials: "Textures", lods: "LODs", collision: "Collision", export: "Export",
+  materials: "Textures", export: "Export",
 };
 
 type M = Record<string, number | string | boolean | null>;
@@ -34,9 +34,7 @@ export default function ReviewStep({ project, result, presets, onNext, onSetting
   const host = useRef<HTMLDivElement>(null);
   const core = useRef<ViewerCore | null>(null);
   const [mode, setMode] = useState<Mode>("textured");
-  const [lod, setLod] = useState(0);
   const [tris, setTris] = useState<number | null>(null);
-  const [coll, setColl] = useState(false);
   const [grid, setGrid] = useState(true);
   const [msg, setMsg] = useState<string | null>("Loading model…");
   const [zoom, setZoom] = useState<[string, string] | null>(null);
@@ -48,8 +46,6 @@ export default function ReviewStep({ project, result, presets, onNext, onSetting
   const [parts, setParts] = useState<(string | null)[]>(regions.map((r) => r.preset));
   useEffect(() => setParts((result.regions ?? []).map((r) => r.preset)), [result.regions]);
   const partsChanged = parts.some((p, i) => p !== (regions[i]?.preset ?? null));
-
-  const urls = [result.model, ...result.lods].filter(Boolean) as string[];
 
   useEffect(() => {
     const c = new ViewerCore(host.current!);
@@ -63,9 +59,9 @@ export default function ReviewStep({ project, result, presets, onNext, onSetting
 
   useEffect(() => {
     const c = core.current;
-    if (!c || !urls[0]) return;
+    if (!c || !result.model) return;
     setMsg("Loading model…");
-    c.show(urls[0], true)
+    c.show(result.model, true)
       .then((t) => {
         setTris(t);
         setMsg(null);
@@ -78,21 +74,12 @@ export default function ReviewStep({ project, result, presets, onNext, onSetting
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result.model, project.id]);
 
-  useEffect(() => {
-    const c = core.current;
-    if (!c || !urls[lod]) return;
-    c.show(urls[lod], false).then(setTris).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lod]);
-
-  useEffect(() => core.current?.setMode(mode, lod > 0), [mode, lod]);
-  useEffect(() => { core.current?.setCollision(coll ? result.collision : null); }, [coll, result.collision]);
+  useEffect(() => core.current?.setMode(mode), [mode]);
   useEffect(() => core.current?.setGrid(grid), [grid]);
 
   const st = result.stages;
   const m = (s: string): M => (st[s]?.metrics ?? {}) as M;
   const sc = m("scale"), rt = m("retopo"), uv = m("uv"), bk = m("bake"), ex = m("export"), mt = m("materials");
-  const lodTris = [ex.lod0_tris, m("lods").lod1_tris, m("lods").lod2_tris, m("lods").lod3_tris];
   const flags = (result.quality ?? []).map((f, i) => ({ ...f, i })).filter((f) => !accepted.has(f.i));
   // a fallback's own warning is already a quality flag; don't list it twice
   const warnings = Object.entries(st).flatMap(([sid, s]) => s.warnings.filter((w) => !w.code.startsWith("fallback_")).map((w) => ({ ...w, sid })));
@@ -149,21 +136,13 @@ export default function ReviewStep({ project, result, presets, onNext, onSetting
         </div>
 
         <div className="viewer-corner">
-          {urls.length > 1 && (
-            <div className="seg" title="Level of detail">
-              {urls.map((_, i) => (
-                <button key={i} className={lod === i ? "on" : ""} onClick={() => setLod(i)}>LOD{i}</button>
-              ))}
-            </div>
-          )}
           <div className="pill">
-            <b>{num(tris)}</b> triangles{lod === 0 && ex.lod0_quads ? <> · <b>{num(ex.lod0_quads)}</b> quads</> : null}
+            <b>{num(tris)}</b> triangles{ex.quads ? <> · <b>{num(ex.quads)}</b> quads</> : null}
           </div>
         </div>
 
         <div className="viewer-corner-r">
           <div className="seg">
-            {result.collision && <button className={coll ? "on" : ""} onClick={() => setColl(!coll)}>Collision</button>}
             <button className={grid ? "on" : ""} onClick={() => setGrid(!grid)}>Grid {cell >= 1 ? "1 m" : cell >= 0.1 ? "10 cm" : "1 cm"}</button>
           </div>
         </div>
@@ -185,9 +164,9 @@ export default function ReviewStep({ project, result, presets, onNext, onSetting
           <div className="stat"><div className="k">Bake</div><div className="v">{num(bk.shading_err, 2)}%</div><div className="s">shading error</div></div>
           <div className="stat"><div className="k">Colour</div><div className="v">{num(Number(mt.colour_err) * 100, 2)}%</div><div className="s">error vs photos</div></div>
           <div className="stat" style={{ gridColumn: "span 2" }}>
-            <div className="k">LODs (triangles)</div>
-            <div className="v" style={{ fontSize: 13.5 }}>{lodTris.filter((x) => x != null).map((x) => num(x)).join(" → ")}</div>
-            <div className="s">{result.collision ? `${num(m("collision").hulls)} collision pieces` : "no collision"} · {num(ex.validator_errors)} glTF validator errors</div>
+            <div className="k">Export</div>
+            <div className="v">{num(ex.tris)} triangles</div>
+            <div className="s">{num(ex.validator_errors)} glTF validator errors</div>
           </div>
         </div>
 

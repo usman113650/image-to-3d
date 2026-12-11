@@ -64,7 +64,7 @@ class Pipeline:
     def __init__(self, stages: list[Stage] | None = None, overlap: bool | None = None):
         self.stages = stages if stages is not None else default_stages()
         # Overlap (R5): a stage starts as soon as the stages it needs are done, so independent ones run side by
-        # side (collision on the CPU while the UVs, bake and texture are made). I23D_OVERLAP=0 runs them one by
+        # side. I23D_OVERLAP=0 runs them one by
         # one in list order, as before.
         self.overlap = os.environ.get("I23D_OVERLAP", "1") != "0" if overlap is None else overlap
         ids = [s.id for s in self.stages]
