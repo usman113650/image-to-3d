@@ -31,9 +31,8 @@ def test_cli_run_json(views, home, tmp_path):
     events = [json.loads(line) for line in r.stdout.splitlines()]
     assert events[-1]["type"] == "job_done"
     names = sorted(p.name for p in out.iterdir())
-    lods = [f"asset_LOD{k}.{f}" for k in (1, 2, 3) for f in ("glb", "obj")]
-    assert names == sorted(["asset.glb", "asset.mtl", "asset.obj", "asset_collision.glb", "asset_collision.obj",
-                            *lods, *(f"asset_{m}.png" for m in ("ao", "basecolor", "metallic", "normal", "orm",
+    assert names == sorted(["asset.glb", "asset.mtl", "asset.obj",
+                            *(f"asset_{m}.png" for m in ("ao", "basecolor", "metallic", "normal", "orm",
                                                                 "roughness")), "report.json", "quality.md"])
 
 

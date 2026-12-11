@@ -7,7 +7,7 @@ Rules for every Claude Code session working on this repo. The current plan is `d
 Images of an object → a production-ready asset (quads, real-size budget, clean UVs, baked maps, PBR),
 exported as `.glb` / `.fbx` / `.obj`. Front half: a pretrained shape generator behind one
 `generate(images, hints) → raw_mesh` interface. Back half: deterministic finishing (scale, repair,
-retopo, UV, bake, materials, LODs, export). v1 used headless Blender for UV, bake, LODs and FBX; PLAN2 (R4)
+retopo, UV, bake, materials, export). v1 used headless Blender for UV, bake, LODs and FBX; PLAN2 (R4)
 removes it, so the app must not need Blender or Node. Blender stays a test tool only.
 
 ## Target machine (the only one that matters)

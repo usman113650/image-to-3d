@@ -11,8 +11,8 @@ import json
 import sys
 from pathlib import Path
 
-STAGES = ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision",
-          "export"]
+STAGES = ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "export",
+          "lods", "collision"]  # the last two: removed in R5, shown for runs before that
 UPSTREAM = ["ingest", "prepare", "generate", "scale", "retopo"]
 QUALITY = [("success", "ok"), ("chamfer_pct", "shape %"), ("uv_coverage", "UV fill"), ("bake_err", "bake err"),
            ("tex_hero_err", "tex err"), ("peak_vram_gb", "VRAM GB"), ("probe_min_free_gb", "min free RAM GB")]

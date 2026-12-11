@@ -97,15 +97,20 @@ def test_run_streams_events_and_stores_the_result(client, views):
 
 def test_settings_become_stage_params(tmp_path):
     p = Project(id="x", name="x", created=0, images={"front": "front.png", "back": "back.png"}, size="1 m tall",
-                settings=Settings(platform="hero", kind="organic", preset="metal", formats=["obj"], lods=False,
+                settings=Settings(platform="hero", kind="organic", preset="metal", formats=["obj"],
                                   params={"generate": {"seed": 3}}))
     j = job_for(p, tmp_path)
     assert j.params["retopo"] == {"platform": "hero", "kind": "organic"}
     assert j.params["materials"] == {"preset": "metal"}
     assert j.params["generate"] == {"seed": 3, "model": "auto"}
-    assert j.params["export"] == {"lods": False, "collision": True}
+    assert "export" not in j.params
     assert j.formats == ["glb", "obj"]  # the viewer needs the .glb
     assert [q.name for q in j.images] == ["front.png", "back.png"]
+
+
+def test_old_projects_with_lod_and_collision_switches_still_load():
+    p = Project.model_validate_json('{"id": "x", "name": "x", "created": 0, "settings": {"lods": false, "collision": true}}')
+    assert p.settings.platform == "pc"
 
 
 def test_quad_edges_are_unique_and_keep_quads(tmp_path):
@@ -121,7 +126,7 @@ def test_save_copies_only_the_chosen_formats(client, views, tmp_path):
     p = make(client, views)
     root = tmp_path / "home" / "projects" / p["id"] / "out"
     root.mkdir(parents=True)
-    names = ["asset.glb", "asset_LOD1.glb", "asset.fbx", "asset.obj", "asset.mtl", "asset_basecolor.png"]
+    names = ["asset.glb", "asset.fbx", "asset.obj", "asset.mtl", "asset_basecolor.png"]
     for n in names:
         (root / n).write_bytes(b"x")
     (root / "report.json").write_text(json.dumps({"stages": {}, "files": [str(root / n) for n in names]}))

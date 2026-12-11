@@ -36,8 +36,8 @@ prints one number per stage.
 
 Stages: [ingest](stages/ingest.md) → [prepare](stages/prepare.md) → [generate](stages/generate.md) →
 [scale](stages/scale.md) → [retopo](stages/retopo.md) → [uv](stages/uv.md) → [bake](stages/bake.md) →
-[materials](stages/materials.md) → [lods](stages/lods.md) → [collision](stages/collision.md) → [export](stages/export.md).
+[materials](stages/materials.md) → [export](stages/export.md). (LODs and collision were removed in R5.)
 
-**Blender and Node.js** are not needed by the app since R4: UVs, baking, LODs, `.fbx` and the file checks are the engine's own.
+**Blender and Node.js** are not needed by the app since R4: UVs, baking, `.fbx` and the file checks are the engine's own.
 The export check runs the Khronos glTF Validator's native build (`I23D_GLTF_VALIDATOR`, else `$I23D_TOOLS/gltf_validator`,
 else PATH; without it, `glbcheck.py`). Tests and `scripts/r4/` still use Blender and Node as independent checks.

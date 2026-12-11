@@ -10,7 +10,7 @@ export default function ShapePreview({ url, rough = false }: { url: string; roug
 
   useEffect(() => {
     const c = new ViewerCore(host.current!);
-    c.setMode("clay", false);
+    c.setMode("clay");
     c.show(url, true)
       .then(() => {
         setMsg(null);

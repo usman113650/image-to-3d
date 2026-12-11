@@ -1,12 +1,9 @@
 """export: write the asset as generic files any engine or 3D app can read, then check them.
 
 Files (basename "asset"; one set per format asked for: glb, fbx, obj):
-  asset.<fmt>             LOD0 with its PBR material. .glb and .fbx carry the triangles the maps were baked on,
-                          with the bake's vertex normals and MikkTSpace tangents (mikk.py, as the bake); .obj carries the quads
-                          (editable) with the same normals.
-  asset_LOD<k>.<fmt>      the lods stage's LODs, same material (in .glb/.fbx, LOD2+ embed the textures at half
-                          size per step, since they are shown smaller).
-  asset_collision.<fmt>   the collision stage's convex pieces, named UCX_asset_00, _01, ... (no material).
+  asset.<fmt>             the mesh with its PBR material. .glb and .fbx carry the triangles the maps were baked
+                          on, with the bake's vertex normals and MikkTSpace tangents (mikk.py, as the bake); .obj
+                          carries the quads (editable) with the same normals.
   asset_<map>.png         basecolor, normal (OpenGL, +Y up), orm (occlusion R, roughness G, metal B: glTF's
                           packing), and roughness, metallic, ao on their own, for tools that want them apart.
 .glb embeds its textures (base colour, normal, ORM). .fbx (our FBX 7.4 binary writer, fbx.py; R4, before it was
@@ -43,7 +40,6 @@ from .. import gltf as G
 from .. import glbcheck, gltfcheck, meshio, mikk, readback
 from .. import raybake as RB
 from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
-from .collision import load_hulls
 
 FORMATS = ("glb", "fbx", "obj")
 MAPS = ("basecolor", "normal", "orm", "roughness", "metallic", "ao")
@@ -52,11 +48,8 @@ FBX_MAPS = ("basecolor", "roughness", "metallic", "normal")
 
 class ExportParams(Params):
     basename: str = "asset"
-    lods: bool = True  # write the LODs
-    collision: bool = True  # write the collision pieces
     check: bool = True  # validate the .glb files and read every file back
     render: bool = True  # render the files as read back for the review sheet
-    lod_texture_halving: bool = True  # LOD2+ in .glb/.fbx embed textures at 1/2, 1/4, ... size (min 256 px)
     fbx: bool = True  # False (the fallback rung): no .fbx
     reader: Literal["own", "trimesh"] = "own"  # read-back: our readers (full check), or trimesh (count + box)
     validator: Literal["khronos", "own"] = "khronos"  # .glb checks: Khronos' native validator, or glbcheck.py
@@ -127,7 +120,7 @@ class Piece:
                 fix = zero & (np.linalg.norm(acc, axis=1) > 0)
                 n[fix] = acc[fix] / np.linalg.norm(acc[fix], axis=1, keepdims=True)
                 n[zero & ~fix] = (0.0, 1.0, 0.0)
-            # and every normal exactly unit length: glTF requires it (B1/B2 boombox LOD1: ACCESSOR_VECTOR3_NON_UNIT)
+            # and every normal exactly unit length: glTF requires it (B1/B2 boombox: ACCESSOR_VECTOR3_NON_UNIT)
             n /= np.linalg.norm(n, axis=1, keepdims=True)
             self.normals = n
         return int(bad.sum())
@@ -306,9 +299,9 @@ def reread(path: Path, fmt: str, pieces: list, p: ExportParams) -> dict:
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 17  # 17: fold split repeats until every corner agrees with its face; 16: our glTF checks, no Node.js (R4); 15: our .fbx writer and read-back, no Blender (R4); 14: tangents from mikk.py, not Blender (R4); 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
+    version = 18  # 18: no LODs or collision (removed from the app); 17: fold split repeats until every corner agrees with its face; 16: our glTF checks, no Node.js (R4); 15: our .fbx writer and read-back, no Blender (R4); 14: tangents from mikk.py, not Blender (R4); 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
-    needs = ("uv", "bake", "materials", "lods", "collision")
+    needs = ("uv", "bake", "materials")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
     rungs = (Rung(".glb and .obj only, read back with trimesh",
                   {"fbx": False, "reader": "trimesh", "render": False, "validator": "own"}),)
@@ -328,7 +321,6 @@ class Export(Stage):
                               + (", files read back with trimesh" if p.reader == "trimesh" else ""),
                               "retry the export; if .fbx fails again, this is a bug in the export"))
         uvs, bake, mats = ctx.input("uv"), ctx.input("bake"), ctx.input("materials")
-        lods, coll = ctx.input("lods"), ctx.input("collision")
         b = p.basename
         work = ctx.dir / "work"
         work.mkdir()
@@ -339,48 +331,29 @@ class Export(Stage):
 
         # ---- meshes
         N0 = np.load(bake.dir / "low_normals.npy")
-        lod0 = Piece.from_npz(b, bake.path("low_tris"), normals=N0)
+        mesh = Piece.from_npz(b, bake.path("low_tris"), normals=N0)
         Vq, Fq, uvq_ = meshio.load_mesh(uvs.path("uvmesh"))
         quads = Piece(b, Vq, np.asarray([len(f) for f in Fq], np.int32),
                       np.asarray([i for f in Fq for i in f], np.int64), uvq_, N0)
-        levels = [(0, lod0)]
-        if p.lods:
-            for r in lods.data["lods"]:
-                levels.append((r["k"], Piece.from_npz(f"{b}_LOD{r['k']}", lods.path(f"lod{r['k']}"))))
-        dropped = {k: pc.drop_degenerate() for k, pc in levels}
-        if any(dropped.values()):
-            warns.append(Warn("degenerate", "dropped collapsed or folded-over triangles (they cover no surface): " + ", ".join(
-                f"LOD{k}: {n}" for k, n in dropped.items() if n), "nothing to do; they cover no surface"))
-        metrics["degenerate_dropped"] = int(sum(dropped.values()))
-        quads.normals = lod0.normals.copy()  # same vertices; zero normals fixed above
-        # LOD0 and its quads too (R1): on a fold the bake's normal faces away from the folded faces whatever the
-        # normal map says, so those few corners get their own vertex (AI-set binoculars: 1 % of LOD0's faces)
-        metrics["fold_vertices_split"] = int(sum(pc.split_folds() for pc in [quads] + [pc for _, pc in levels]))
-        hulls = [Piece(f"UCX_{b}_{i:02d}", v, np.full(len(f), 3, np.int32), np.asarray(f).ravel(), None, None, False)
-                 for i, (v, f) in enumerate(load_hulls(coll.path("hulls")))] if p.collision else []
-
-        def fname(k, fmt):
-            return f"{b}.{fmt}" if k == 0 else f"{b}_LOD{k}.{fmt}"
-
-        def tex_for(k):
-            return tex if k < 2 or not p.lod_texture_halving else self._half(tex, k, work)
+        dropped = mesh.drop_degenerate()
+        if dropped:
+            warns.append(Warn("degenerate", f"dropped {dropped} collapsed or folded-over triangles",
+                              "nothing to do; they cover no surface"))
+        metrics["degenerate_dropped"] = int(dropped)
+        quads.normals = mesh.normals.copy()  # same vertices; zero normals fixed above
+        # the mesh and its quads (R1): on a fold the bake's normal faces away from the folded faces whatever the
+        # normal map says, so those few corners get their own vertex (AI-set binoculars: 1 % of the faces)
+        metrics["fold_vertices_split"] = int(quads.split_folds() + mesh.split_folds())
 
         written = []  # (file, format, [pieces as written], textured)
         ctx.progress(0.05, "writing files")
-        tangents = self._tangents(levels, work) if {"glb", "fbx"} & set(fmts) else {}
+        tangents = self._tangents(mesh, work) if {"glb", "fbx"} & set(fmts) else None
         if "glb" in fmts:
-            for k, pc in levels:
-                name = fname(k, "glb")
-                t = tex_for(k)
-                G.write_glb(ctx.dir / name, [glb_node(pc, tangents[k], G.Material(t["basecolor"], t["orm"],
-                                                                                 t["normal"]))])
-                files[name] = name
-                written.append((name, "glb", [pc], True))
-            if hulls:
-                name = f"{b}_collision.glb"
-                G.write_glb(ctx.dir / name, [glb_node(h, None, None) for h in hulls])
-                files[name] = name
-                written.append((name, "glb", hulls, False))
+            name = f"{b}.glb"
+            G.write_glb(ctx.dir / name, [glb_node(mesh, tangents, G.Material(tex["basecolor"], tex["orm"],
+                                                                             tex["normal"]))])
+            files[name] = name
+            written.append((name, "glb", [mesh], True))
         if "obj" in fmts:
             mtl = f"{b}.mtl"
             r, m = mats.data["roughness"], mats.data["metallic"]
@@ -390,44 +363,28 @@ class Export(Stage):
                 f"map_Pm {tex['metallic'].name}", f"map_Bump -bm 1 {tex['normal'].name}"]) + "\n",
                 encoding="utf-8")
             files[mtl] = mtl
-            for k, pc in levels:
-                name = fname(k, "obj")
-                write_obj(ctx.dir / name, quads if k == 0 else pc, mtl, pc.name)
-                files[name] = name
-                written.append((name, "obj", [quads if k == 0 else pc], True))
-            if hulls:
-                name = f"{b}_collision.obj"
-                with open(ctx.dir / name, "w", encoding="utf-8") as fh:
-                    off = 0
-                    for h in hulls:
-                        write_obj(None, h, None, h.name, off, fh)
-                        off += len(h.verts)
-                files[name] = name
-                written.append((name, "obj", hulls, False))
+            name = f"{b}.obj"
+            write_obj(ctx.dir / name, quads, mtl, mesh.name)
+            files[name] = name
+            written.append((name, "obj", [quads], True))
         if "fbx" in fmts:
             ctx.progress(0.2, "writing .fbx")
             mkw = {"metallic": float(mats.data["metallic"]), "roughness": float(mats.data["roughness"])}
-            for k, pc in levels:
-                t = tex_for(k)
-                name = fname(k, "fbx")
-                FBX.write(ctx.dir / name, [FBX.Mesh(pc.name, pc.verts, pc.sizes, pc.corners, pc.normals, pc.uv,
-                                                    tangents[k], {"name": "asset", **{m: t[m] for m in FBX_MAPS}})],
-                          **mkw)
-                files[name] = name
-                written.append((name, "fbx", [pc], True))
-            if hulls:
-                name = f"{b}_collision.fbx"
-                FBX.write(ctx.dir / name, [FBX.Mesh(h.name, h.verts, h.sizes, h.corners) for h in hulls])
-                files[name] = name
-                written.append((name, "fbx", hulls, False))
+            name = f"{b}.fbx"
+            pc = mesh
+            FBX.write(ctx.dir / name, [FBX.Mesh(pc.name, pc.verts, pc.sizes, pc.corners, pc.normals, pc.uv,
+                                                tangents, {"name": "asset", **{m: tex[m] for m in FBX_MAPS}})],
+                      **mkw)
+            files[name] = name
+            written.append((name, "fbx", [pc], True))
         for k in MAPS:  # after the meshes, so the first file is the asset itself
             files[f"tex_{k}"] = tex[k].name
         metrics["files"] = len(written)
         for fmt in fmts:
             sz = sum((ctx.dir / n).stat().st_size for n, f_, _, _ in written if f_ == fmt)
             metrics[f"{fmt}_kb"] = round(sz / 1024, 1)
-        metrics["lod0_tris"] = int(len(lod0.corners) // 3)
-        metrics["lod0_quads"] = int(len(quads.sizes))
+        metrics["tris"] = int(len(mesh.corners) // 3)
+        metrics["quads"] = int(len(quads.sizes))
 
         if not p.check:
             metrics.update({"validator_errors": 0, "reimport_ok": 1, "checked": 0})
@@ -474,7 +431,7 @@ class Export(Stage):
         # ---- read every file back
         ctx.progress(0.55, "reading every file back")
         t0 = time.perf_counter()
-        lo, hi = lod0.verts.min(0), lod0.verts.max(0)
+        lo, hi = mesh.verts.min(0), mesh.verts.max(0)
         diag = float(np.linalg.norm(hi - lo))
         rows, ok_all, reads = [], 1, {}
         for n, fmt, pieces, textured in written:
@@ -501,26 +458,24 @@ class Export(Stage):
             "check_s": round(time.perf_counter() - t0, 2)})
         if p.render:
             ctx.progress(0.8, "rendering the files as read back")
-            _preview(ctx.dir / "export_preview.png", fmts, reads, levels, hulls, lods.data["lods"], b, lo, hi)
+            _preview(ctx.dir / "export_preview.png", fmts, reads, mesh, b, lo, hi)
         return StageResult(files=files, data={"reimport": rows}, metrics=metrics, warnings=warns,
                            preview="export_preview.png" if p.render else None)
 
-    def _tangents(self, levels, work):
-        """MikkTSpace tangents per corner for each level (mikk.py, the same code the bake used), from the
-        vertex normals written to the file, made unit length with a sign of exactly +-1 (as .glb needs; a
-        zero tangent where a decimated LOD's UVs collapse becomes any direction across the normal). The same
-        tangents go to .glb and .fbx. The inputs and results stay in work/ for a cross-check."""
-        out = {}
-        for k, pc in levels:
-            tri = pc.tris()
-            t = np.array(mikk.tangents(pc.verts, tri, np.asarray(pc.uv).reshape(-1, 3, 2), pc.normals), np.float64)
-            n = G.unit_rows(np.asarray(pc.normals, np.float64)[pc.corners], np.array([0.0, 1.0, 0.0]))
-            t[:, :3] = G.unit_rows(t[:, :3], n)
-            t[:, 3] = np.where(t[:, 3] < 0, -1.0, 1.0)
-            out[k] = pc.tangents = t
-            pc.save(work / f"tan_in_{k}.npz")
-            np.save(work / f"tan_{k}.npy", out[k])
-        return out
+    def _tangents(self, pc, work):
+        """MikkTSpace tangents per corner (mikk.py, the same code the bake used), from the vertex normals written
+        to the file, made unit length with a sign of exactly +-1 (as .glb needs; a zero tangent where a
+        triangle's UVs collapse becomes any direction across the normal). The same tangents go to .glb and
+        .fbx. The inputs and results stay in work/ for a cross-check."""
+        tri = pc.tris()
+        t = np.array(mikk.tangents(pc.verts, tri, np.asarray(pc.uv).reshape(-1, 3, 2), pc.normals), np.float64)
+        n = G.unit_rows(np.asarray(pc.normals, np.float64)[pc.corners], np.array([0.0, 1.0, 0.0]))
+        t[:, :3] = G.unit_rows(t[:, :3], n)
+        t[:, 3] = np.where(t[:, 3] < 0, -1.0, 1.0)
+        pc.tangents = t
+        pc.save(work / "tan_in_0.npz")
+        np.save(work / "tan_0.npy", t)
+        return t
 
     def _textures(self, ctx, bake, mats, b):
         out = {}
@@ -535,19 +490,6 @@ class Export(Stage):
         for k, ch in (("ao", 0), ("roughness", 1), ("metallic", 2)):
             out[k] = ctx.dir / f"{b}_{k}.png"
             Image.fromarray(np.ascontiguousarray(o[..., ch]), "L").save(out[k], optimize=True)
-        return out
-
-    def _half(self, tex, k, work):
-        d = work / f"tex_lod{k}"
-        if d.exists():
-            return {m: d / tex[m].name for m in tex}
-        d.mkdir()
-        out = {}
-        for m, src in tex.items():
-            im = Image.open(src)
-            s = max(256, im.size[0] >> (k - 1))
-            out[m] = d / src.name
-            (im.resize((s, s), Image.LANCZOS) if s < im.size[0] else im).save(out[m])
         return out
 
 
@@ -575,10 +517,6 @@ def compare(name, fmt, pieces, textured, dump, rec, diag, p: ExportParams) -> di
     row["objects"] = rec["objects"]
     if n != len(pieces):
         prob.append(f"{n} mesh objects, wrote {len(pieces)}")
-    if not textured:
-        names = sorted(o.split(".")[0] for o in rec["objects"])
-        if names != sorted(pc.name for pc in pieces):
-            prob.append(f"object names {names[:3]}... aren't the UCX_ names written")
     if n == 0:
         row["ok"] = False
         return row
@@ -710,9 +648,9 @@ def _wire(rgba, depth, view, V, T, radius):
     return np.asarray(im)
 
 
-def _preview(path, fmts, reads, levels, hulls, lod_rows, b, lo, hi):
-    """Row 1: LOD0 as read back from each format, textured. Row 2: the LODs with their triangle edges (from
-    .glb, else the first format). Row 3: the collision pieces. Rendered with raybake.render, front 3/4 view."""
+def _preview(path, fmts, reads, mesh, b, lo, hi):
+    """Row 1: the asset as read back from each format, textured. Row 2: its triangle edges (from .glb, else the
+    first format). Rendered with raybake.render, front 3/4 view."""
     from PIL import ImageDraw
 
     t, res = 300, 384
@@ -753,12 +691,8 @@ def _preview(path, fmts, reads, levels, hulls, lod_rows, b, lo, hi):
         return Image.alpha_composite(bg, im).convert("RGB")
 
     lf = "glb" if "glb" in fmts else fmts[0]
-    tris = {0: int(len(levels[0][1].corners) // 3), **{r["k"]: r["tris"] for r in lod_rows}}
     rows = [[(f"{b}.{f} as read back", f"{b}.{f}", "render") for f in fmts],
-            [(f"LOD{k}: {tris.get(k, '?')} triangles", f"{b}.{lf}" if k == 0 else f"{b}_LOD{k}.{lf}", "wire")
-             for k, _ in levels]]
-    if hulls:
-        rows.append([(f"collision: {len(hulls)} convex pieces", f"{b}_collision.{lf}", "wire")])
+            [(f"{int(len(mesh.corners) // 3)} triangles", f"{b}.{lf}", "wire")]]
     cols = max(len(r) for r in rows)
     sheet = Image.new("RGB", (cols * t, len(rows) * (t + 20)), "white")
     dr = ImageDraw.Draw(sheet)
@@ -772,7 +706,7 @@ def _preview(path, fmts, reads, levels, hulls, lod_rows, b, lo, hi):
 
 
 def _flat_normals(V, T):
-    """Per-vertex normals from the faces around (for pieces read back without normals: the collision)."""
+    """Per-vertex normals from the faces around (for a mesh read back without normals)."""
     P = V[T]
     fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
     acc = np.zeros_like(V)

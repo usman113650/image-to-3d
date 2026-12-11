@@ -93,7 +93,7 @@ def write_glb(path: Path, nodes: list[Node]) -> None:
             attrs["NORMAL"] = accessor(n, "VEC3", ARRAY_BUFFER)
         if nd.tangents is not None:
             t = np.array(nd.tangents, np.float64)
-            # MikkTSpace gives a zero tangent where a triangle's UVs collapse (decimated LODs): any direction
+            # MikkTSpace gives a zero tangent where a triangle's UVs collapse (decimated meshes): any direction
             # across the normal is as good there, and glTF needs unit length
             t[:, :3] = unit_rows(t[:, :3], None if n is None else n)
             t[:, 3] = np.where(t[:, 3] < 0, -1.0, 1.0)

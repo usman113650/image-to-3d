@@ -41,7 +41,7 @@ from typing import Any, Literal
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .job import Job, default_home
 from .size import SizeError, parse_size
@@ -61,9 +61,15 @@ class Settings(BaseModel):
     preset: str | None = None  # materials preset; None = the plain roughness/metallic values
     generator: str = "auto"
     formats: list[str] = Field(default_factory=lambda: list(FORMATS))  # the Export step picks what to save
-    lods: bool = True
-    collision: bool = True
     params: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_removed(cls, v: Any) -> Any:
+        """Projects saved before R5 hold LOD and collision switches; those stages are gone."""
+        if isinstance(v, dict):
+            v = {k: x for k, x in v.items() if k not in ("lods", "collision")}
+        return v
 
 
 class Project(BaseModel):
@@ -106,7 +112,6 @@ def job_for(p: Project, root: Path, stop_after: str | None = None, cache: Path |
     params.setdefault("retopo", {}).update(platform=s.platform, kind=s.kind)
     if s.preset:
         params.setdefault("materials", {})["preset"] = s.preset
-    params.setdefault("export", {}).update(lods=s.lods, collision=s.collision)
     images = [root / "inputs" / p.images[v] for v in VIEWS if v in p.images]
     fmts = [f for f in s.formats if f in FORMATS] or ["glb"]
     if "glb" not in fmts:
@@ -310,9 +315,7 @@ def result_of(pid: str, root: Path) -> dict | None:
                        "files": {k: f"{base}/{sid}/{v}" for k, v in files.items()},
                        "preview": f"{base}/{sid}/{preview}" if preview else None}
     out = {Path(f).name: f"{base}/out/{Path(f).name}" for f in rep.get("files", [])}
-    model = next((u for n, u in out.items() if n.endswith(".glb") and "_LOD" not in n and "_collision" not in n), None)
-    lods = sorted((n, u) for n, u in out.items() if n.endswith(".glb") and "_LOD" in n)
-    collision = next((u for n, u in out.items() if n.endswith("_collision.glb")), None)
+    model = next((u for n, u in out.items() if n.endswith(".glb")), None)
     maps: dict[str, str] = {}
     for k in ("basecolor", "normal", "orm", "roughness", "metallic", "ao"):
         u = next((u for n, u in out.items() if n.endswith(f"_{k}.png")), None)
@@ -320,7 +323,7 @@ def result_of(pid: str, root: Path) -> dict | None:
             maps[k] = u
     if stages.get("uv", {}).get("preview"):
         maps["uv_layout"] = stages["uv"]["preview"]
-    return {"stages": stages, "files": out, "model": model, "lods": [u for _, u in lods], "collision": collision,
+    return {"stages": stages, "files": out, "model": model,
             "maps": maps, "job": rep.get("job", {}), "quality": rep.get("quality", []), "regions": regions}
 
 

@@ -50,11 +50,9 @@ export class ViewerCore {
   private loader = new GLTFLoader();
   private cache = new Map<string, Promise<Loaded>>();
   private model: Loaded | null = null;
-  private collision: Loaded | null = null;
   private quadLines: THREE.LineSegments | null = null;
   private grid: THREE.Object3D | null = null;
   private mode: Mode = "textured";
-  private showWire = false;
   private clay = new THREE.MeshStandardMaterial({ color: 0x8f949f, roughness: 0.7, metalness: 0 });
   private checker = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   private lineMat = new THREE.LineBasicMaterial({ color: 0x20253a, transparent: true, opacity: 0.85 });
@@ -123,26 +121,7 @@ export class ViewerCore {
     return l.meshes.reduce((a, m) => a + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0);
   }
 
-  async setCollision(url: string | null) {
-    if (this.collision) this.scene.remove(this.collision.root);
-    this.collision = null;
-    if (url) {
-      const l = await this.load(url);
-      for (const m of l.meshes) {
-        m.material = new THREE.MeshBasicMaterial({ color: 0x4fd18b, transparent: true, opacity: 0.22, depthWrite: false });
-        if (!m.children.length) {
-          const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 1),
-            new THREE.LineBasicMaterial({ color: 0x4fd18b, transparent: true, opacity: 0.9 }));
-          m.add(e);
-        }
-      }
-      this.collision = l;
-      this.scene.add(l.root);
-    }
-    this.render();
-  }
-
-  /** The quad edges of LOD0, drawn over the clay in "quads" mode. */
+  /** The quad edges of the model, drawn over the clay in "quads" mode. */
   setQuads(positions: number[], edges: number[]) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -151,9 +130,8 @@ export class ViewerCore {
     this.applyMode();
   }
 
-  setMode(mode: Mode, triangleWire: boolean) {
+  setMode(mode: Mode) {
     this.mode = mode;
-    this.showWire = triangleWire;
     this.applyMode();
   }
 
@@ -176,7 +154,7 @@ export class ViewerCore {
       l.wire = undefined;
     }
     if (this.mode === "quads") {
-      if (!this.showWire && this.quadLines) this.scene.add(this.quadLines);
+      if (this.quadLines) this.scene.add(this.quadLines);  // triangles only until the quads have loaded
       else {
         const geos = l.meshes.map((m) => m.geometry);
         if (geos.length) {

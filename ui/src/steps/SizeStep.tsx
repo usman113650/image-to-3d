@@ -173,11 +173,6 @@ export default function SizeStep({ info, project, hasResult, onBack, onSaved, on
               <option value="full">Strong</option>
             </select>
           </div>
-          <div className="field">
-            <label>Extras</label>
-            <label className="check"><input type="checkbox" checked={s.lods} onChange={(e) => set("lods", e.target.checked)} /> Levels of detail (LOD1–3)</label>
-            <label className="check"><input type="checkbox" checked={s.collision} onChange={(e) => set("collision", e.target.checked)} /> Collision shapes</label>
-          </div>
         </div>
       </details>
 

@@ -9,7 +9,7 @@
 Success (PLAN2 requirement 6): the run ends with an exported asset whose files all re-import cleanly.
 Accuracy: success, and the object passes the quality bar below. One worker for the whole set, the way the app
 keeps one open. An object passes the bar when:
-  * the job finishes and every stage gate held (R1: a missed gate is a quality flag, the job still exports) (retopo, UV, bake, materials, LODs, collision, export);
+  * the job finishes and every stage gate held (R1: a missed gate is a quality flag, the job still exports) (retopo, UV, bake, materials, export);
   * shape: the final quads are within CHAMFER_MAX % of the true object's diagonal (Chamfer after pose and scale
     alignment, scripts/bakeoff/score.py, the same measure M2 used to pick the generator);
   * size: each real dimension is within SIZE_MAX % of the truth, or within THIN_MAX % of the longest side (a thin
@@ -20,7 +20,7 @@ keeps one open. An object passes the bar when:
     the image's own error is datasets/ai/input_err.json, from scripts/r3/input_ceiling.py). AI images are lit and
     tinted, so many are over 0.10 from the truth before any texturing; the bar counts only what the texture adds.
 Writes rows.json (updated after every object, so a long run can be resumed with --resume), table.md and
-sheet.jpg (input photo next to the exported LOD0 for every object, labelled pass / fail and why).
+sheet.jpg (input photo next to the exported model for every object, labelled pass / fail and why).
 
 While it runs, a thread at normal priority wakes every 0.1 s and records how late it was (a rough check that the
 PC stays usable; the M9 desktop probe measured the same idea) and the lowest free RAM.
@@ -199,7 +199,7 @@ def table(rows: list[dict], method: str) -> str:
 
 
 def sheet(rows: list[dict], method: str, path: Path) -> None:
-    """Input photo and exported LOD0 side by side, 4 objects per row, a green or red label."""
+    """Input photo and exported model side by side, 4 objects per row, a green or red label."""
     from PIL import Image, ImageDraw
 
     t, head, per = 240, 34, 4

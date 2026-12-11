@@ -9,8 +9,6 @@ const FORMATS: { id: string; title: string; sub: string }[] = [
 ];
 
 function group(name: string) {
-  if (name.includes("_collision")) return "Collision";
-  if (/_LOD\d/.test(name)) return "Levels of detail";
   if (/\.(png|jpg)$/.test(name)) return "Textures";
   return "Model";
 }
@@ -29,8 +27,6 @@ export default function ExportStep({ info: _info, project, result, notify: _noti
     const want = project.settings.formats.filter((f) => made.has(f));
     return want.length ? want : [...made];
   });
-  const [lods, setLods] = useState(project.settings.lods);
-  const [coll, setColl] = useState(project.settings.collision);
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ folder: string; files: string[] } | null>(null);
@@ -40,13 +36,13 @@ export default function ExportStep({ info: _info, project, result, notify: _noti
   }, [project.id]);
 
   const toggle = (f: string) => setFormats((o) => (o.includes(f) ? o.filter((x) => x !== f) : [...o, f]));
-  const needRun = formats.some((f) => !made.has(f)) || lods !== project.settings.lods || coll !== project.settings.collision;
+  const needRun = formats.some((f) => !made.has(f));
   const shown = Object.keys(result.files).filter((n) => {
     const ext = n.split(".").pop()!;
     if (["glb", "fbx", "obj", "mtl"].includes(ext) && !formats.includes(ext === "mtl" ? "obj" : ext)) return false;
     return true;
   });
-  const groups = ["Model", "Levels of detail", "Collision", "Textures"].map((g) => [g, shown.filter((n) => group(n) === g)] as const)
+  const groups = ["Model", "Textures"].map((g) => [g, shown.filter((n) => group(n) === g)] as const)
     .filter(([, l]) => l.length);
 
   const go = async () => {
@@ -54,7 +50,7 @@ export default function ExportStep({ info: _info, project, result, notify: _noti
     setSaved(null);
     try {
       if (needRun) {
-        const p = await api.patch(project.id, { settings: { ...project.settings, formats, lods, collision: coll } });
+        const p = await api.patch(project.id, { settings: { ...project.settings, formats } });
         await api.run(p.id);
         onRerun(await api.project(p.id));
         return;
@@ -90,10 +86,6 @@ export default function ExportStep({ info: _info, project, result, notify: _noti
               <span className="option-sub">{f.sub}</span>
             </button>
           ))}
-        </div>
-        <div className="row" style={{ gap: 24 }}>
-          <label className="check"><input type="checkbox" checked={lods} onChange={(e) => setLods(e.target.checked)} /> Levels of detail (LOD1–3)</label>
-          <label className="check"><input type="checkbox" checked={coll} onChange={(e) => setColl(e.target.checked)} /> Collision shapes (UCX_)</label>
         </div>
       </section>
 

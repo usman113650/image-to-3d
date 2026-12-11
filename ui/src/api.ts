@@ -9,8 +9,6 @@ export interface Settings {
   preset: string | null;
   generator: string;
   formats: string[];
-  lods: boolean;
-  collision: boolean;
   params: Record<string, Record<string, unknown>>;
 }
 
@@ -86,8 +84,6 @@ export interface Result {
   stages: Record<string, StageResult>;
   files: Record<string, string>;
   model: string | null;
-  lods: string[];
-  collision: string | null;
   maps: Record<string, string>;
   job: { formats?: string[] };
   quality: QualityFlag[];

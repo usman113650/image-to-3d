@@ -1,6 +1,6 @@
 """Where a stage spends its time: re-run chosen stages of cached runs under cProfile.
 
-  python scripts/speed/stage_profile.py <cache dir> --stages uv,materials,collision [--assets school_chair]
+  python scripts/speed/stage_profile.py <cache dir> --stages uv,materials [--assets school_chair]
                                         [--method B_few_photos] [--top 25] [--out folder]
 
 Every other stage comes from the cache (run time_runs.py with that cache first). The chosen stages run again in

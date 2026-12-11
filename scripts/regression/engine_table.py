@@ -17,10 +17,8 @@ meta.json, the way a user would type it. Columns:
   uv        texture size, share of it the charts fill, charts, stretch, flipped + overlapping texels
   bake      shading difference to the high-poly with the normal map (and without), % grey; bake seconds.
             --uv-sheet writes one review sheet per asset (UV layout, renders, maps) and an overview.
-  lods      triangles of LOD0..LOD3, worst LOD error over its allowance (<= 1 passes)
-  collision convex pieces, % of the surface they cover, % bigger than the object
   export    glTF validator errors / warnings, files re-imported cleanly in Blender (of all written).
-            --export-sheet copies every asset's export review sheet (re-imports, LODs, collision) and makes
+            --export-sheet copies every asset's export review sheet (re-imports, wireframe) and makes
             an overview.
 
 Ground truth sizes are in Blender axes (Z up, front -Y); glTF/engine axes are Y up, front +Z, so
@@ -98,15 +96,6 @@ def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
         row.update({"bake_err": b.get("shading_err"), "bake_err_nomap": b.get("shading_err_nomap"),
                     "bake_s": round(sum(v for k, v in b.items() if k.startswith("bake_")), 1),
                     "bake_device": b.get("device"), "bake_dir": dirs["bake"]})
-    if "lods" in stages:
-        lo = stages["lods"]
-        row.update({"lod_tris": [lo["lod0_tris"]] + [lo[f"lod{k}_tris"] for k in range(1, lo["lods"] + 1)],
-                    "lod_err_ratio": lo["err_ratio"], "lod_dir": dirs["lods"],
-                    "lod_p99_pct": [lo.get(f"lod{k}_p99_pct") for k in range(1, lo["lods"] + 1)]})
-    if "collision" in stages:
-        c = stages["collision"]
-        row.update({"coll_hulls": c["hulls"], "coll_covered": c["covered_pct"], "coll_excess": c["excess_pct"],
-                    "coll_max_verts": c["max_hull_verts"]})
     if "export" in stages:
         x = stages["export"]
         row.update({"exp_val_err": x.get("validator_errors"), "exp_val_warn": x.get("validator_warnings"),
@@ -114,8 +103,7 @@ def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
                     "exp_offset": x.get("offset_pct_max"), "exp_ndot": x.get("normal_dot_p1_min"),
                     "exp_tdot": x.get("tangent_dot_p1_min"), "exp_check_s": x.get("check_s"),
                     "exp_validate_s": x.get("validate_s"), "exp_khronos": x.get("validator_khronos"),
-                    "exp_dir": dirs["export"], "exp_warnings": warns["export"],
-                    "lod_warnings": warns.get("lods"), "coll_warnings": warns.get("collision")})
+                    "exp_dir": dirs["export"], "exp_warnings": warns["export"]})
     return row
 
 
@@ -167,13 +155,12 @@ def main() -> int:
         cov = [r["uv_coverage"] for r in rows if "uv_coverage" in r]
         be = [r["bake_err"] for r in rows if "bake_err" in r]
         print(f"| **mean** | | | {sum(cov) / len(cov):.3f} | | | | {sum(be) / max(len(be), 1):.2f} | |")
-    if any("lod_tris" in r or "exp_val_err" in r for r in rows):
-        print("\n| asset | LOD0..3 triangles | LOD err / allowed | collision pieces | covered % | excess % | "
-              "validator errors / warnings | re-import ok | worst offset % | worst normal dot |\n|-|-|-|-|-|-|-|-|-|-|")
+    if any("exp_val_err" in r for r in rows):
+        print("\n| asset | validator errors / warnings | re-import ok | worst offset % | worst normal dot |"
+              "\n|-|-|-|-|-|")
         for r in rows:
-            if "lod_tris" in r:
-                print(f"| {r['asset']} | {' / '.join(map(str, r['lod_tris']))} | {r['lod_err_ratio']} | "
-                      f"{r.get('coll_hulls', '')} | {r.get('coll_covered', '')} | {r.get('coll_excess', '')} | "
+            if "exp_val_err" in r:
+                print(f"| {r['asset']} | "
                       f"{r.get('exp_val_err', '')} / {r.get('exp_val_warn', '')} | {r.get('exp_reimport_ok', '')} | "
                       f"{r.get('exp_offset', '')} | {r.get('exp_ndot', '')} |")
     if a.export_sheet:
@@ -191,7 +178,7 @@ def main() -> int:
 
 
 def export_sheets(rows: list[dict], out: Path) -> None:
-    """Each asset's export_preview.png as <asset>.jpg, and the LOD0 re-imports of all assets in one overview."""
+    """Each asset's export_preview.png as <asset>.jpg, and the re-imports of all assets in one overview."""
     from PIL import Image, ImageDraw
 
     out.mkdir(parents=True, exist_ok=True)
@@ -207,10 +194,10 @@ def export_sheets(rows: list[dict], out: Path) -> None:
     for i, r in enumerate(done):
         prev = Image.open(Path(r["exp_dir"]) / "export_preview.png").convert("RGB")
         x, y = (i % 5) * t, (i // 5) * (2 * t + head)
-        im.paste(prev.crop((0, 20, t, 20 + t)), (x, y + head))  # LOD0 from the first format
-        last = prev.crop((0, prev.height - t, t, prev.height))  # collision row
+        im.paste(prev.crop((0, 20, t, 20 + t)), (x, y + head))  # the first format
+        last = prev.crop((0, prev.height - t, t, prev.height))  # wireframe row
         im.paste(last, (x, y + head + t))
-        dr.text((x + 6, y + 4), f"{r['asset']}: {r.get('coll_hulls')} collision pieces", fill="black")
+        dr.text((x + 6, y + 4), r["asset"], fill="black")
     im.save(out / "overview.jpg", quality=88)
 
 
