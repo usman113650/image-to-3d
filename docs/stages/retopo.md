@@ -41,7 +41,11 @@ Gates (the M4 gate): ≥ 98 % quads, ≤ 10 % irregular vertices, p99 ≤ 0.75 %
 **0.33 %** (worst: drill 0.75 %), quads 99.2–100 %, irregular vertices 0.6–4.4 %. Quads per object: apple
 2,527 (10 cm), hammer 931 (30 cm, raised twice from 312), drill 1,276 (raised once), vase 1,394, watering can
 3,789 (raised once), bucket 3,638, school chair 4,266, bust 5,857, TV 6,256, armchair 8,039. 16–40 s per
-object. Sheet: `docs/stages/retopo/engine_sheet.jpg`.
+object. Sheet: `docs/stages/retopo/engine_sheet.jpg`. R5: the remesher's input (the generated mesh, 0.5–1.2 M
+triangles) is cut to 200k with meshoptimizer instead of MeshLab's quadric collapse (8–21 s → 2–4 s); the
+high-poly it is scored and baked against stays the full mesh. Stage 28 → 19 s mean on the R5 subset, same p99.
+Asking AutoRemesher for three counts at once (it gives 0.3–1.0 of the count asked) was tried and saved nothing:
+the runs share the CPU and the largest count is the slowest.
 
 **Gate.** The plan's first M4 gate asked for Hausdorff ≤ 0.5 %, which one stray point on a crease can break; no remesher met it on most objects. With the user's OK (2026-12-04) it is now p99 ≤ 0.75 % (the worst 1 % of points left out), which all 10 objects meet. The user checked the quads in Blender and approved them for now (2026-12-04).
 
