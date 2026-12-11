@@ -74,6 +74,7 @@ def collect(w: Worker, asset: str, a: argparse.Namespace) -> dict:
     if "generate" in stages:
         row["generate_s"] = stages["generate"]["generate_s"]
         row["generate_faces"] = stages["generate"]["faces"]
+        row["peak_vram_gb"] = stages["generate"].get("peak_vram_gb")
     if "scale" in stages:
         s, gt = stages["scale"], meta["real_size_m"]
         got = [s["width_m"], s["height_m"], s["depth_m"]]

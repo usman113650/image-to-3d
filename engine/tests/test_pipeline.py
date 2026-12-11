@@ -16,8 +16,13 @@ def run(job):
     return last, events
 
 
+ORDER = ["ingest", "prepare", "generate", "scale", "retopo", "uv", "bake", "materials", "lods", "collision", "export"]
+
+
 def done_stages(events, cached=None):
-    return [e["stage"] for e in events if e["type"] == "stage_done" and (cached is None or e["cached"] == cached)]
+    """Stages done, in pipeline order (stages that don't need each other overlap, so events can come in any order)."""
+    return sorted((e["stage"] for e in events if e["type"] == "stage_done" and (cached is None or e["cached"] == cached)),
+                  key=ORDER.index)
 
 
 def test_end_to_end_multiview(views, home):
@@ -188,3 +193,77 @@ def test_generate_sends_a_rough_preview_outside_the_stage_folder(views, home):
     assert f.is_file() and f.suffix == ".glb"
     done = next(e for e in ev if e["type"] == "stage_done" and e["stage"] == "generate")
     assert Path(done["dir"]) not in f.parents
+
+
+def _timed_stages(log, fail=None):
+    """Fake stages a -> (b, c) -> d; b and c record when they run; `fail` raises in that stage on every rung."""
+    import threading
+    import time
+
+    from i23d.stage import Stage, StageError, StageResult
+
+    lock = threading.Lock()
+
+    def make(sid, needs, secs):
+        class S(Stage):
+            id = sid
+
+            def run(self, ctx, p):
+                with lock:
+                    log.append((sid, "start", time.perf_counter()))
+                end = time.perf_counter() + secs
+                while time.perf_counter() < end:
+                    ctx.check_cancelled()
+                    time.sleep(0.01)
+                if sid == fail:
+                    raise StageError("no way", "none")
+                with lock:
+                    log.append((sid, "end", time.perf_counter()))
+                return StageResult()
+        S.needs = needs
+        S.__name__ = sid
+        return S()
+
+    # when b fails, c runs much longer, so only a stop can end it before b's failure is reported
+    return [make("a", (), 0), make("b", ("a",), 0.4), make("c", ("a",), 5 if fail else 0.4), make("d", ("b", "c"), 0)]
+
+
+def _job(tmp_path):
+    return Job(images=[], cache=tmp_path, out=tmp_path / "out")
+
+
+def test_independent_stages_overlap(tmp_path):
+    log = []
+    ev = []
+    last = Pipeline(_timed_stages(log), overlap=True).run(_job(tmp_path), emit=ev.append)
+    assert last["type"] == "job_done", last
+    t = {(s, k): v for s, k, v in log}
+    assert t[("b", "start")] < t[("c", "end")] and t[("c", "start")] < t[("b", "end")]  # side by side
+    assert t[("d", "start")] >= max(t[("b", "end")], t[("c", "end")])  # waits for both
+    assert list(json.loads(Path(last["report"]).read_text())["stages"]) == ["a", "b", "c", "d"]
+
+
+def test_serial_mode_runs_one_at_a_time(tmp_path):
+    log = []
+    last = Pipeline(_timed_stages(log), overlap=False).run(_job(tmp_path))
+    assert last["type"] == "job_done", last
+    assert [s for s, k, _ in log if k == "start"] == ["a", "b", "c", "d"]
+    t = {(s, k): v for s, k, v in log}
+    assert t[("c", "start")] >= t[("b", "end")]
+
+
+def test_a_failed_stage_stops_the_one_beside_it(tmp_path):
+    """b fails on every rung while c runs: c is stopped at its next check, d never starts, and job_failed is the
+    last event, after every running stage has ended."""
+    import time
+
+    log = []
+    ev = []
+    t0 = time.perf_counter()
+    last = Pipeline(_timed_stages(log, fail="b"), overlap=True).run(_job(tmp_path), emit=ev.append)
+    assert last["type"] == "job_failed" and last["stage"] == "b" and "no way" in last["error"]
+    assert ev[-1] is last or ev[-1] == last
+    assert [e for e in ev if e["type"] == "job_failed"] == [last]
+    assert ("c", "end") not in {(s, k) for s, k, _ in log}  # cancelled, not finished
+    assert time.perf_counter() - t0 < 3
+    assert "d" not in {s for s, _, _ in log}
