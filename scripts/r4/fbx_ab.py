@@ -30,7 +30,8 @@ from PIL import Image, ImageDraw
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "engine"))
-from i23d import blender as BL  # noqa: E402
+sys.path.insert(0, str(REPO / "engine" / "tests"))  # blender_tools: Blender as a test tool
+import blender_tools as BL  # noqa: E402
 from i23d import fbx  # noqa: E402
 from i23d.stages.export import ExportParams, Piece, compare  # noqa: E402
 

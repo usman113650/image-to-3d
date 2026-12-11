@@ -34,7 +34,7 @@ def views(tmp_path) -> list[Path]:
 def blender():
     """Blender, for tests that check our files with it (since R4 no stage runs it): Blender 4.5 on the PC, or a
     Python with `pip install bpy==4.5.*` named by I23D_BLENDER."""
-    from i23d.blender import find_blender
+    from blender_tools import find_blender
 
     exe = find_blender()
     if exe is None:

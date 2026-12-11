@@ -16,7 +16,8 @@ window closes; a second click on the icon only opens another window. `installer/
 and `setup.ps1`. The heavy parts are not in the installer: `setup.ps1` checks, and with a yes for each, sets
 up under `C:\i23d`: uv, Python 3.12 with PyTorch 2.14.1 cu126 (pinned, last for Pascal), the packages in
 `requirements.lock.txt` (the tested env), pywebview, the Hunyuan3D-2 code at f8db630, the two shape models,
-Blender 4.5 LTS and Node.js (winget), and AutoRemesher 1.2.0. Each download shows its size first.
+AutoRemesher 1.2.0 and the Khronos glTF Validator (native build, 2.3 MB). Each download shows its size first.
+Since R4 neither Blender nor Node.js is installed or needed.
 Uninstall keeps `C:\i23d`, projects and exports.
 
 **Current state** (2026-12-06, PC, `docs/m10/installer_test.md`): the setup .exe (2.55 MB) builds, installs per

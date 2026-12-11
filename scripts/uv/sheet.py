@@ -18,7 +18,7 @@ sys.path.insert(0, str(REPO / "engine"))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from draw import layout  # noqa: E402
-from i23d import blender as BL  # noqa: E402
+from i23d import meshio as BL  # noqa: E402
 
 T = 400
 

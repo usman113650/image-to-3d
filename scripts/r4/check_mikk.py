@@ -4,7 +4,7 @@
 
 Per bake folder (its low.npz: the exported triangles and UVs): angle between our vertex normals and the ones
 Blender's bake saved (low_normals.npy), and angle between our tangents and Blender's calc_tangents on the same
-triangles, UVs and normals (engine/i23d/blender/tangents.py), plus how many bitangent signs differ.
+triangles, UVs and normals (engine/tests/blender_tools/tangents.py), plus how many bitangent signs differ.
 """
 from __future__ import annotations
 
@@ -18,8 +18,9 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "engine"))
+sys.path.insert(0, str(REPO / "engine" / "tests"))  # blender_tools: Blender as a test tool
 
-from i23d import blender as BL  # noqa: E402
+import blender_tools as BL  # noqa: E402
 from i23d import mikk  # noqa: E402
 
 

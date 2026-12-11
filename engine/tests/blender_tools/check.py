@@ -1,5 +1,5 @@
 """Blender script: import exported files the way a user would, and report what Blender sees. Run through
-i23d.blender.run("check.py", job).
+blender_tools.run("check.py", job).
 
 job: {"files": [{"path": file, "dump": out.npz, "render": png or null}], "render_res": px,
       "device": "auto" | "cpu", "result": json}

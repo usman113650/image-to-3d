@@ -1,5 +1,5 @@
 """Blender script: MikkTSpace tangents for triangle meshes, the same ones Blender's bake used, so a viewer that
-reads them from the file shades the normal map exactly as baked. Run through i23d.blender.run("tangents.py", job).
+reads them from the file shades the normal map exactly as baked. Run through blender_tools.run("tangents.py", job).
 
 job: {"meshes": [{"mesh": .npz (verts, sizes, corners, uv, normals per vertex; glTF axes), "out": .npy}],
       "result": json}

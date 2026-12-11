@@ -38,10 +38,9 @@ import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
 
-from .. import blender as BL  # load_mesh only (reads an .npz; doesn't run Blender)
 from .. import fbx as FBX
 from .. import gltf as G
-from .. import glbcheck, gltfcheck, mikk, readback
+from .. import glbcheck, gltfcheck, meshio, mikk, readback
 from .. import raybake as RB
 from ..stage import Params, Rung, Stage, StageError, StageResult, Warn
 from .collision import load_hulls
@@ -133,15 +132,37 @@ class Piece:
             self.normals = n
         return int(bad.sum())
 
-    def split_folds(self) -> int:
-        """Give folded corners their own vertex. Decimating a thin wall (a can, a sheet, a rim) can join its two
-        sides at one vertex, a knife edge: that vertex's one smooth normal then points away from the faces on one
-        side, which render dark and face the wrong way after import. Each vertex keeps the corners whose face
-        agrees with its normal; the others move to a copy of it whose normal is the sum of their faces' normals.
-        The geometry and UVs don't change. Returns the vertices split."""
+    def split_folds(self, rounds: int = 8) -> int:
+        """Give folded corners their own vertex (see _split_once). One round can leave corners facing away from
+        their new normal: the corners moved off a vertex, or those it keeps, can span more than 90 degrees, and an
+        area-weighted sum then leans to the big faces (AI-set lantern, megaphone, blowtorch LOD3: 0.6-0.8 % of
+        polygons). So it repeats on what is left; after `rounds`, each corner still left gets a vertex of its own
+        with its face's normal. Returns the vertices added."""
+        total = 0
+        for _ in range(rounds):
+            k = self._split_once()
+            total += k
+            if k == 0:
+                return total
+        bad, corner_f = self._bad_corners()
+        if bad is None or not bad.any():
+            return total
+        idx = np.flatnonzero(bad)
+        fn = corner_f[idx]
+        ln = np.linalg.norm(fn, axis=1, keepdims=True)
+        own = np.where(ln > 0, fn / np.where(ln > 0, ln, 1), np.asarray(self.normals, np.float64)[self.corners[idx]])
+        new = len(self.verts) + np.arange(len(idx))
+        self.verts = np.concatenate([self.verts, self.verts[self.corners[idx]]])
+        self.normals = np.concatenate([np.asarray(self.normals, np.float32), own.astype(np.float32)])
+        self.corners = self.corners.copy()
+        self.corners[idx] = new
+        return total + len(idx)
+
+    def _bad_corners(self):
+        """Corners whose polygon (Newell's normal, area-weighted) faces away from the corner's vertex normal,
+        and that normal per corner."""
         if self.normals is None:
-            return 0
-        # each polygon's area-weighted normal (Newell's: a quad's two halves summed), on each of its corners
+            return None, None
         corner_v = np.asarray(self.corners, np.int64)
         s = np.asarray(self.sizes, np.int64)
         starts = np.concatenate([[0], np.cumsum(s)[:-1]])
@@ -149,11 +170,21 @@ class Piece:
         nxt = np.arange(len(P)) + 1
         nxt[starts + s - 1] = starts
         fn = np.add.reduceat(np.cross(P, P[nxt]), starts, axis=0) / 2
-        n = np.asarray(self.normals, np.float64)
         corner_f = np.repeat(fn, s, axis=0)
-        bad = (corner_f * n[corner_v]).sum(1) <= 0
-        if not bad.any():
+        return (corner_f * np.asarray(self.normals, np.float64)[corner_v]).sum(1) <= 0, corner_f
+
+    def _split_once(self) -> int:
+        """Give folded corners their own vertex. Decimating a thin wall (a can, a sheet, a rim) can join its two
+        sides at one vertex, a knife edge: that vertex's one smooth normal then points away from the faces on one
+        side, which render dark and face the wrong way after import. Each vertex keeps the corners whose face
+        agrees with its normal; the others move to a copy of it whose normal is the sum of their faces' normals.
+        The geometry and UVs don't change. Returns the vertices split."""
+        # each polygon's area-weighted normal (Newell's: a quad's two halves summed), on each of its corners
+        bad, corner_f = self._bad_corners()
+        if bad is None or not bad.any():
             return 0
+        corner_v = np.asarray(self.corners, np.int64)
+        n = np.asarray(self.normals, np.float64)
         def unit(faces, fallback):
             """Normalised sum of these faces' normals; if they cancel, the largest face's; else fallback."""
             s = faces.sum(0)
@@ -275,7 +306,7 @@ def reread(path: Path, fmt: str, pieces: list, p: ExportParams) -> dict:
 class Export(Stage):
     id = "export"
     title = "Export"
-    version = 16  # 16: our glTF checks, no Node.js (R4); 15: our .fbx writer and read-back, no Blender (R4); 14: tangents from mikk.py, not Blender (R4); 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
+    version = 17  # 17: fold split repeats until every corner agrees with its face; 16: our glTF checks, no Node.js (R4); 15: our .fbx writer and read-back, no Blender (R4); 14: tangents from mikk.py, not Blender (R4); 13: LOD0 and quads split at folds too; 12: size check on used vertices; 8: LOD vertices split at folds (M10); 9: no zero normals from it, Newell winding check; 10: unit normals; 11: no zero tangents
     Params = ExportParams
     needs = ("uv", "bake", "materials", "lods", "collision")
     gates = {"validator_errors": ("==", 0), "reimport_ok": ("==", 1)}
@@ -309,7 +340,7 @@ class Export(Stage):
         # ---- meshes
         N0 = np.load(bake.dir / "low_normals.npy")
         lod0 = Piece.from_npz(b, bake.path("low_tris"), normals=N0)
-        Vq, Fq, uvq_ = BL.load_mesh(uvs.path("uvmesh"))
+        Vq, Fq, uvq_ = meshio.load_mesh(uvs.path("uvmesh"))
         quads = Piece(b, Vq, np.asarray([len(f) for f in Fq], np.int32),
                       np.asarray([i for f in Fq for i in f], np.int64), uvq_, N0)
         levels = [(0, lod0)]

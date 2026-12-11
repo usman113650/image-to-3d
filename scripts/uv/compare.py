@@ -4,6 +4,7 @@
 
 <in_dir>/<asset>/quads.obj is the retopo stage's mesh. Every method gets the same texture size (from the
 real size, i23d.texel) and margin; it writes <out_dir>/<asset>/<method>.npz and results.json.
+The Blender methods ran engine/i23d/blender/uv.py, removed in R4 PR 6: check out 1de45f5 to rerun them.
 """
 from __future__ import annotations
 
@@ -17,8 +18,9 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "engine"))
+sys.path.insert(0, str(REPO / "engine" / "tests"))  # blender_tools: Blender as a test tool
 
-from i23d import blender as BL  # noqa: E402
+import blender_tools as BL  # noqa: E402
 from i23d import texel  # noqa: E402
 from i23d.quality import read_obj, tidy, triangulate  # noqa: E402
 from i23d.uvq import uv_metrics  # noqa: E402

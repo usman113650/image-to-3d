@@ -2,7 +2,7 @@
 
 The target PC has 6 cores / 12 threads and 16 GB of RAM, shared with the browser and whatever else the user
 has open. A run that takes every core and most of the RAM makes Windows page to disk and the whole desktop
-hangs, so the worker and every Blender it starts run below normal priority, numeric libraries use all but
+hangs, so the worker and every program it starts run below normal priority, numeric libraries use all but
 `RESERVED_THREADS` hardware threads, and the shape model is dropped from RAM when too little is left.
 
   I23D_THREADS     threads for the heavy work (default: logical cores - RESERVED_THREADS, at least 1)
@@ -48,7 +48,7 @@ def apply_to_this_process() -> None:
 
 
 def popen_kwargs() -> dict:
-    """Extra subprocess arguments so child programs (Blender, the remesher) also run below normal priority."""
+    """Extra subprocess arguments so child programs (the remesher, the glTF validator) also run below normal priority."""
     if sys.platform == "win32" and low_priority():
         return {"creationflags": BELOW_NORMAL_PRIORITY_CLASS}
     return {}
